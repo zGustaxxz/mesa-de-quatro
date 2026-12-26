@@ -30,7 +30,7 @@ G.role = {
   bot(s,i){ const f=this.falta(s,i); if(s.mo[i]>=PRECO+3&&f>=4&&f<=8) return {d:"t"}; if(s.mo[i]>=PRECO&&f<=3) return {d:Math.random()<.5?"n":"d"}; return {d:Math.random()<.75?"n":Math.random()<.5||s.mo[i]<6?"d":"t"} },
   mostra:v=>`${Math.floor(v/1000)} ${Math.floor(v/1000)===1?"caneco":"canecos"} e ${v%1000}`, un:"moedas", un1:"moeda",
 };
-ORDEM.splice(0,ORDEM.length,"role","empurra","rabisco","coxinha","golpe","panela","balela","golzinho","saideira","vala","quarteirao","tomate","boa","piso","infiltrado","pinta","dado","mangueira","uma","batatinha","fila","coco","termo","cabo","dupla");
+ORDEM.splice(0,ORDEM.length,"role","corrida","empurra","rabisco","volei","golpe","caramelo","kartbol","balela","coxinha","golfe","saideira","panela","rastro","quarteirao","cesta","vala","boa","derby","queimada","infiltrado","cadeira","golzinho","dado","cor","tomate","uma","barreira","piso","fila","pinta","mangueira","termo","batatinha","coco","dupla","cabo");
 
 // sequências prontas: jogam-se em ordem, somando pontos
 const MODULOS = [
@@ -39,6 +39,9 @@ const MODULOS = [
   {id:"turma",n:[5,7],nome:"Turma",d:"Mesa cheia, times e acusação sem prova.",cor:"#0B8A50",t:"#fff",l:["panela","boa","golzinho","infiltrado","pinta"]},
   {id:"festao",n:[8,10],nome:"Festão",d:"Todo mundo joga ao mesmo tempo, ninguém fica esperando.",cor:"#D7261E",t:"#fff",l:["vala","balela","piso","saideira","batatinha"]},
   {id:"arena",n:[2,10],nome:"Só Pancadaria",d:"Seis minigames seguidos, sem respirar.",cor:"#F28A1E",t:"#221C1A",l:["coxinha","empurra","tomate","panela","mangueira","golzinho"]},
+  {id:"gp",n:[2,10],nome:"Grande Prêmio",d:"Quatro provas de motor ligado.",cor:"#1F5BE0",t:"#fff",l:["corrida","derby","kartbol","rastro"]},
+  {id:"olimpiada",n:[2,10],nome:"Olimpíada do Bairro",d:"Seis esportes, uma medalha, zero preparo físico.",cor:"#0B8A50",t:"#fff",l:["barreira","volei","cesta","golfe","queimada","golzinho"]},
+  {id:"zoeira",n:[2,10],nome:"Pura Bagunça",d:"Cachorro, cadeira e chão que some.",cor:"#FF7DB0",t:"#221C1A",l:["cadeira","caramelo","cor","coxinha","rastro","tomate"]},
   {id:"papo",n:[3,10],nome:"Só no Papo",d:"Sem correria: mentira, pista e resposta torta.",cor:"#7C3AED",t:"#fff",l:["boa","balela","infiltrado","termo","uma"]},
 ];
 // que minigame está rolando agora, se houver

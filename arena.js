@@ -21,24 +21,24 @@ function mexe(w, i, k, dt) { const J=MINI[w.g], p=w.P[i]; if(!p.vivo) return; k=
   p.cd-=dt; p.corre-=dt; p.tonto-=dt; p.imune-=dt; p.sg-=dt; if(k.a) p.sg=.13; // pulo apertado um tiquinho antes de tocar o chão ainda vale
   if(p.tonto>0||w.t<0||J.parado){ mx=mz=0 }
   const v=(J.vel?J.vel(w,i):1)*TA.vel;
-  if(p.corre>0){ p.vx=Math.sin(p.a)*10.5; p.vz=Math.cos(p.a)*10.5 } else { const g=p.tonto>0?1.6:p.chao?13:5; p.vx+=(mx*v-p.vx)*Math.min(1,g*dt); p.vz+=(mz*v-p.vz)*Math.min(1,g*dt) }
-  if(f>.15&&p.tonto<=0&&w.t>=0){ let d=Math.atan2(mx,mz)-p.a; d=Math.atan2(Math.sin(d),Math.cos(d)); p.a+=d*Math.min(1,16*dt) }
-  if(w.t>=0&&p.tonto<=0){ if(p.sg>0&&p.chao&&!J.semPulo){ p.vy=TA.pulo; p.chao=false; p.sg=0; w.ev.push(["pulo",i]) }
-    if(k.b&&p.cd<=0){ if(J.joga){ p.cd=J.joga; p.tn++; w.ev.push(["joga",i]) } else if(!J.parado){ p.corre=.17; p.cd=J.cd||.95; p.dn++; w.ev.push(["corre",i]) } } if(J.parado&&(k.a||k.b)) { p.tn++; w.ev.push(["puxa",i]) } }
+  if(J.anda) J.anda(w,i,k,dt,mx,mz,Math.min(1,f)); else if(p.corre>0){ p.vx=Math.sin(p.a)*10.5; p.vz=Math.cos(p.a)*10.5 } else { const g=p.tonto>0?1.6:p.chao?13:5; p.vx+=(mx*v-p.vx)*Math.min(1,g*dt); p.vz+=(mz*v-p.vz)*Math.min(1,g*dt) }
+  if(!J.anda&&f>.15&&p.tonto<=0&&w.t>=0){ let d=Math.atan2(mx,mz)-p.a; d=Math.atan2(Math.sin(d),Math.cos(d)); p.a+=d*Math.min(1,16*dt) }
+  if(w.t>=0&&p.tonto<=0){ if(p.sg>0&&p.chao&&!J.semPulo&&!(p.pj>w.t)){ p.pj=w.t+(J.cdPulo||0); p.vy=TA.pulo; p.chao=false; p.sg=0; w.ev.push(["pulo",i]) }
+    if(k.b&&p.cd<=0){ if(J.modoB?J.modoB(w,i)==="joga":J.joga){ p.cd=J.joga; p.tn++; w.ev.push(["joga",i]) } else if(!J.parado){ p.corre=J.arranco||.17; p.cd=J.cd||.95; p.dn++; w.ev.push(["corre",i]) } } if(J.parado&&(k.b||k.a&&!J.a)) { p.tn++; w.ev.push(["puxa",i]) } }
   p.vy-=TA.grav*dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.z+=p.vz*dt;
-  w.P.forEach((q,j)=>{ if(j===i||!q.vivo||Math.abs(q.y-p.y)>1.1) return; const dx=p.x-q.x, dz=p.z-q.z, d=hip(dx,dz), m=TA.raio*2; if(d<m){ const s=(m-d)*.5, a=d>.001?1/d:0; p.x+=(a?dx*a:.7)*s; p.z+=(a?dz*a:.7)*s } });
-  for(const o of J.obs?J.obs(w):[]){ const dx=p.x-o[0], dz=p.z-o[1], d=hip(dx,dz), m=o[2]+TA.raio; if(d<m){ p.x=o[0]+dx/(d||1)*m; p.z=o[1]+dz/(d||1)*m } }
-  if(J.cerca){ const [L,M]=J.cerca(w); p.x=limita(p.x,-L,L); p.z=limita(p.z,-M,M) }
+  w.P.forEach((q,j)=>{ if(j===i||!q.vivo||J.fantasma||Math.abs(q.y-p.y)>1.1) return; const dx=p.x-q.x, dz=p.z-q.z, d=hip(dx,dz), m=(J.raio||TA.raio)*2; if(d<m){ const s=(m-d)*.5, a=d>.001?1/d:0; p.x+=(a?dx*a:.7)*s; p.z+=(a?dz*a:.7)*s } });
+  for(const o of J.obs?J.obs(w):[]){ const dx=p.x-o[0], dz=p.z-o[1], d=hip(dx,dz), m=o[2]+(J.raio||TA.raio); if(d<m){ p.x=o[0]+dx/(d||1)*m; p.z=o[1]+dz/(d||1)*m } }
+  if(J.cerca){ const [L,M]=J.cerca(w), x=p.x, z=p.z; p.x=limita(p.x,-L,L); p.z=limita(p.z,-M,M); if(p.v&&(x!==p.x||z!==p.z)){ p.v*=Math.max(0,1-4*dt); if(x!==p.x) p.vx*=-.3; else p.vz*=-.3 } }
   const h=J.chao?J.chao(w,p.x,p.z,p.y):0; if(p.y<=h&&p.y>h-.6&&p.vy<=0){ p.y=h; p.vy=0; p.chao=true } else p.chao=false;
-  if(p.hv!==p.hc){ p.hv=p.hc; if(p.imune<=0){ p.vx=p.hx; p.vz=p.hz; p.vy=J.leve?2.5:3.6; p.chao=false; p.corre=0; p.tonto=J.tonto||.42; p.imune=J.leve?1.1:.25; w.ev.push(["baque",i]) } }
+  if(p.hv!==p.hc){ p.hv=p.hc; if(p.imune<=0){ p.vx=p.hx; p.vz=p.hz; p.vy=J.leve?2.5:3.6; p.chao=false; p.corre=0; p.tonto=J.tonto||.42; p.imune=J.imu||(J.leve?1.1:.25); if(p.v) p.v*=.25; w.ev.push(["baque",i]); if(J.vidas&&--p.vd<=0) cai(w,i) } }
   J.perigo&&w.t>=0&&J.perigo(w,i,dt);
   if(p.y<-7){ if(J.volta){ const [x,z]=J.volta(w,i); Object.assign(p,novoP(x,z,p.a),{y:3,chao:false,dn:p.dn,tn:p.tn,hc:p.hc,hv:p.hc,imune:1}) } else p.vivo=false; w.ev.push(["caiu",i]) } }
 const cai = (w,i) => { w.P[i].vivo=false; w.ev.push(["caiu",i]) };
 
 /* ---------- trombadas: quem decide é o dono da sala ---------- */
 function bate(w, v, x, z, f) { const q=w.P[v]; q.hc++; const d=hip(x,z)||1; q.hx=x/d*f; q.hz=z/d*f; w.ev.push(["bateu",v]) }
-function trombadas(w) { const J=MINI[w.g]; if(J.joga||J.parado) return; w.P.forEach((p,i)=>{ if(!p.vivo) return; if((w.vd[i]||0)!==p.dn){ w.vd[i]=p.dn; w.ja[i]=[]; w.ult[i]=w.t } if(!(w.t-(w.ult[i]??-9)<.24)) return; // conta pelo número da investida: funciona mesmo se o pacote do meio se perder
-  w.P.forEach((q,j)=>{ if(j===i||!q.vivo||(w.ja[i]||[]).includes(j)||Math.abs(q.y-p.y)>1) return; const dx=q.x-p.x, dz=q.z-p.z, d=hip(dx,dz); if(d<1.18&&dx*Math.sin(p.a)+dz*Math.cos(p.a)>-.15){ (w.ja[i]=w.ja[i]||[]).push(j); bate(w,j,Math.sin(p.a)*1.3+dx,Math.cos(p.a)*1.3+dz,J.forca||11); J.trombou&&J.trombou(w,i,j) } }) }) }
+function trombadas(w) { const J=MINI[w.g]; if(J.joga&&!J.modoB||J.parado||J.semTromba) return; w.P.forEach((p,i)=>{ if(!p.vivo) return; if((w.vd[i]||0)!==p.dn){ w.vd[i]=p.dn; w.ja[i]=[]; w.ult[i]=w.t } if(!(w.t-(w.ult[i]??-9)<(J.arranco||.17)+.07)) return; // conta pelo número da investida: funciona mesmo se o pacote do meio se perder
+  w.P.forEach((q,j)=>{ if(j===i||!q.vivo||(w.ja[i]||[]).includes(j)||Math.abs(q.y-p.y)>1) return; const dx=q.x-p.x, dz=q.z-p.z, d=hip(dx,dz); if(d<(J.alcance||1.18)&&dx*Math.sin(p.a)+dz*Math.cos(p.a)>-.15){ (w.ja[i]=w.ja[i]||[]).push(j); bate(w,j,Math.sin(p.a)*1.3+dx,Math.cos(p.a)*1.3+dz,J.forca||11); J.trombou&&J.trombou(w,i,j) } }) }) }
 
 /* ---------- os minigames ---------- */
 // tam(n): meia largura e meia profundidade que a câmera mostra | começa(w,sorte): dados do dono em w.h
@@ -125,11 +125,11 @@ coco:{ nome:"Chuva de Coco", b:"Arrancar", a:"Pular", tam:n=>[3.9+n*.17,4.3+n*.2
 golzinho:{ nome:"Golzinho", b:"Chutar", a:"Pular", tam:n=>[3.7+n*.16,5.4+n*.16], dur:90, un:"gols", un1:"gol", times:true, cerca:w=>w.L, G:1.35, meta:5, tonto:.25, forca:7,
   lugar(w,i){ const t=i%2, k=i>>1, m=Math.ceil(w.n/2); return [(k-(m-1)/2)*1.5,(t?-1:1)*(2.2+(k%2)*1.3)] },
   comeca(w){ nasceEm(w,w.P0=Array.from({length:w.n},(_,i)=>this.lugar(w,i))); w.P.forEach((p,i)=>p.a=i%2?0:Math.PI); w.h={b:[0,0,0,0],s:[0,0],r:0,g:0}; w.rs=0 },
-  regra(w,dt){ const h=w.h, b=w.bo=w.bo||{x:0,z:0,vx:0,vz:0}, [L,M]=w.L, R=.34; if(h.g){ if(w.t>h.g){ h.g=0; h.r++; Object.assign(b,{x:0,z:0,vx:0,vz:0}) } } else { w.P.forEach((p,i)=>{ if(p.y>.8) return; const dx=b.x-p.x, dz=b.z-p.z, d=hip(dx,dz)||.01, m=R+TA.raio+(p.corre>0?.25:0); if(d<m){ const nx=dx/d, nz=dz/d; b.x=p.x+nx*m; b.z=p.z+nz*m; const f=p.corre>0?11.5:Math.max(2.2,hip(p.vx,p.vz)*1.12); const ax=p.corre>0?nx*.45+Math.sin(p.a)*.75:nx, az=p.corre>0?nz*.45+Math.cos(p.a)*.75:nz; b.vx=ax*f; b.vz=az*f; if(p.corre>0&&w.chu!==i+"|"+p.dn){ w.chu=i+"|"+p.dn; w.ev.push(["chuta",i]) } } });
+  regra(w,dt){ const h=w.h, b=w.bo=w.bo||{x:0,z:0,vx:0,vz:0}, [L,M]=w.L, R=this.Rb||.34, rp=this.raio||TA.raio; if(h.g){ if(w.t>h.g){ h.g=0; h.r++; Object.assign(b,{x:0,z:0,vx:0,vz:0}) } } else { w.P.forEach((p,i)=>{ if(p.y>.8) return; const dx=b.x-p.x, dz=b.z-p.z, d=hip(dx,dz)||.01, m=R+rp+(p.corre>0?.25:0); if(d<m){ const nx=dx/d, nz=dz/d; b.x=p.x+nx*m; b.z=p.z+nz*m; const f=p.corre>0?this.chute||11.5:Math.max(2.2,hip(p.vx,p.vz)*1.12); const ax=p.corre>0?nx*.45+Math.sin(p.a)*.75:nx, az=p.corre>0?nz*.45+Math.cos(p.a)*.75:nz; b.vx=ax*f; b.vz=az*f; if(p.corre>0&&w.chu!==i+"|"+p.dn){ w.chu=i+"|"+p.dn; w.ev.push(["chuta",i]) } } });
       b.x+=b.vx*dt; b.z+=b.vz*dt; const a=Math.exp(-.75*dt); b.vx*=a; b.vz*=a; if(Math.abs(b.x)>L-R+.3){ b.x=Math.sign(b.x)*(L-R+.3); b.vx*=-.8 }
       if(Math.abs(b.z)>M-R+.3){ if(Math.abs(b.x)<this.G){ if(Math.abs(b.z)>M+.45){ const t=b.z<0?0:1; h.s[t]++; h.u=t; h.g=+(w.t+2.2).toFixed(2); w.ev.push(["gol",t]) } } else { b.z=Math.sign(b.z)*(M-R+.3); b.vz*=-.8 } } }
     h.b=[b.x,b.z,b.vx,b.vz].map(v=>+v.toFixed(2)) },
-  perigo(w,i){ if(w.rsp===undefined) w.rsp={}; if((w.rsp[i]||0)!==w.h.r){ w.rsp[i]=w.h.r; const [x,z]=this.lugar(w,i), p=w.P[i]; Object.assign(p,{x,z,y:1.5,vx:0,vz:0,vy:0,corre:0,tonto:0,a:i%2?0:Math.PI}) } },
+  perigo(w,i){ if(w.rsp===undefined) w.rsp={}; if((w.rsp[i]||0)!==w.h.r){ w.rsp[i]=w.h.r; const [x,z]=this.lugar(w,i), p=w.P[i]; Object.assign(p,{x,z,y:1.5,v:0,vx:0,vz:0,vy:0,corre:0,tonto:0,a:i%2?0:Math.PI}) } },
   robo(w,i){ const p=w.P[i], [bx,bz,vx,vz]=w.h.b, t=i%2, alvo=(t?1:-1)*(w.L[1]+.6), time=w.P.map((_,j)=>j).filter(j=>j%2===t), meu=time.slice().sort((a,b)=>hip(w.P[a].x-bx,w.P[a].z-bz)-hip(w.P[b].x-bx,w.P[b].z-bz)).indexOf(i); if(meu===0||time.length<2){ const g=rumo({x:bx,z:bz},0,alvo), tx=bx+vx*.15-g.x*.7, tz=bz+vz*.15-g.z*.7, atras=(bz-p.z)*Math.sign(alvo)>.15, d=hip(bx-p.x,bz-p.z); if(d<1.25&&atras) return {...rumo(p,bx,bz),b:p.cd<=0&&Math.random()<.12}; if(!atras&&d<1.5) return rumo(p,bx+(p.x>bx?1.3:-1.3),bz-Math.sign(alvo)*1.4); return rumo(p,tx,tz,.93) } const def=meu===time.length-1&&time.length>1; return def?rumo(p,limita(bx,-1.1,1.1),-alvo*.8,.8):rumo(p,-bx*.6+(meu%2?1:-1),bz+Math.sign(alvo)*-1.6,.8) },
   acabou(w){ return Math.max(...w.h.s)>=this.meta&&!w.h.g }, pts:w=>w.P.map((_,i)=>w.h.s[i%2]) },
 
@@ -153,16 +153,16 @@ cabo:{ nome:"Cabo de Guerra", b:"PUXA", a:"", parado:true, tam:n=>[1.8+Math.ceil
 /* ---------- partida ---------- */
 function novaArena(g, n, cfg) { const J=MINI[g], w={g,n,cfg,sem:cfg.sem,t:-TA.contagem,P:[],h:{},m:Array(n).fill(0),ev:[],bot:{},vd:[],ja:[],ult:[],fim:0}; w.L=J.tam(n); J.comeca(w); return w }
 // k(i): controle de cada boneco que este aparelho comanda; dono: também roda as regras
-function passoArena(w, meus, k, dt, dono) { const J=MINI[w.g]; w.t+=dt; if(w.fim) return; for(const i of meus) mexe(w,i,k(i),dt); if(!dono) return; if(w.t>=0){ trombadas(w); J.regra&&J.regra(w,dt) }
+function passoArena(w, meus, k, dt, dono) { const J=MINI[w.g]; w.t+=dt; if(w.fim) return; for(const i of meus) mexe(w,i,k(i),dt); if(J.sempre) J.sempre(w,dt); if(!dono) return; if(w.t>=0){ trombadas(w); J.regra&&J.regra(w,dt) }
   w.P.forEach((p,i)=>{ if(!p.vivo&&!w.m[i]) w.m[i]=Math.max(.01,w.t) }); if(w.t>=0&&(J.acabou(w)||w.t>J.dur)){ w.fim=w.t; w.pts=J.pts(w); w.ev.push(["fim",-1]) } }
 function roboArena(w, i) { if(w.t<0) return null; const p=w.P[i]; if(!p.vivo) return null; const J=MINI[w.g], k=J.robo(w,i); if(k&&k.vira!==undefined) p.a=k.vira; return k }
 
 /* ---------- pacotes de rede ---------- */
 const c2 = v => Math.round(v*100)/100;
 const empacota = p => [c2(p.x),c2(p.y),c2(p.z),c2(p.a),c2(p.vx),c2(p.vz),(p.vivo?1:0)|(p.corre>0?2:0)|(p.chao?4:0)|(p.tonto>0?8:0),p.dn,p.tn,p.vd];
-function aplicaPacote(p, a, dt=0) { if(!Array.isArray(a)||a.length<10||a.some(v=>typeof v!=="number"||!Number.isFinite(v)||Math.abs(v)>1e5)) return false; p.ax=limita(a[0]+limita(a[4],-12,12)*dt,-30,30); p.ay=limita(a[1],-30,20); p.az=limita(a[2]+limita(a[5],-12,12)*dt,-30,30); p.aa=a[3]; p.vx=limita(a[4],-14,14); p.vz=limita(a[5],-14,14); p.vivo=!!(a[6]&1); p.corre=a[6]&2?.08:0; p.chao=!!(a[6]&4); p.tonto=a[6]&8?.1:0; p.dn=a[7]; p.tn=a[8]; p.vd=a[9]; p.novo=true; return true }
+function aplicaPacote(p, a, dt=0) { if(!Array.isArray(a)||a.length<10||a.some(v=>typeof v!=="number"||!Number.isFinite(v)||Math.abs(v)>1e5)) return false; p.ax=limita(a[0]+limita(a[4],-20,20)*dt,-120,120); p.ay=limita(a[1],-30,20); p.az=limita(a[2]+limita(a[5],-20,20)*dt,-120,120); p.aa=a[3]; p.vx=limita(a[4],-24,24); p.vz=limita(a[5],-24,24); p.vivo=!!(a[6]&1); p.corre=a[6]&2?.08:0; p.chao=!!(a[6]&4); p.tonto=a[6]&8?.1:0; p.dn=a[7]; p.tn=a[8]; p.vd=a[9]; p.novo=true; return true }
 // boneco de outro aparelho: persegue a última posição recebida, seguindo a velocidade
-function persegue(p, dt) { if(p.ax===undefined) return; p.ax+=p.vx*dt*.8; p.az+=p.vz*dt*.8; const s=hip(p.ax-p.x,p.az-p.z)>3?1:Math.min(1,14*dt); p.x+=(p.ax-p.x)*s; p.y+=(p.ay-p.y)*Math.min(1,20*dt); p.z+=(p.az-p.z)*s; let d=p.aa-p.a; d=Math.atan2(Math.sin(d),Math.cos(d)); p.a+=d*Math.min(1,16*dt); p.corre-=dt; p.tonto-=dt }
+function persegue(p, dt) { if(p.ax===undefined) return; p.ax+=p.vx*dt*.8; p.az+=p.vz*dt*.8; const s=hip(p.ax-p.x,p.az-p.z)>4?1:Math.min(1,14*dt); p.x+=(p.ax-p.x)*s; p.y+=(p.ay-p.y)*Math.min(1,20*dt); p.z+=(p.az-p.z)*s; let d=p.aa-p.a; d=Math.atan2(Math.sin(d),Math.cos(d)); p.a+=d*Math.min(1,16*dt); p.corre-=dt; p.tonto-=dt }
 
 /* ---------- fichas para o catálogo ---------- */
 const FICHA = {
@@ -179,7 +179,8 @@ golzinho:["#0B8A50","#fff","Rocket League, pelada de rua",["Dois times na laje, 
 tomate:["#A61B14","#fff","Guerra de bola de neve",["Corra pela feira e jogue tomate nos outros.","O tomate sai para onde você está olhando.","Pule ou se esconda atrás das caixas.","Quem acertar mais em 60 segundos vence."]],
 cabo:["#221C1A","#fff","Cabo de guerra",["Dois times, uma corda.","Aperte o botão o mais rápido que conseguir.","O time que arrastar o outro até a marca vence.","Conta a média do time, então ninguém pode descansar."]],
 };
-for (const g in MINI) { const [cor,tinta,ref,regra]=FICHA[g]; G[g]={nome:MINI[g].nome,cor,tinta,ref,regra,n:[2,10],min:2,tipo:MINI[g].times?"Arena, dois times":"Arena",arena:true,un:MINI[g].un,un1:MINI[g].un1,
-  start(draw){ const s={pts:zero(),sem:R(1e9)}; if(g==="vala") s.q=draw("vfs",VFS,8); phase(s,"arena"); return s }, pend:()=>[], priv:()=>false, act(){}, next(){}, bot:()=>({}) } }
-const ARENAS = Object.keys(MINI);
+const ARENAS = [];
+function cataloga() { for (const g in MINI) { if(G[g]) continue; ARENAS.push(g); const [cor,tinta,ref,regra]=FICHA[g], cat=MINI[g].cat||(["golzinho","cabo"].includes(g)?"esporte":"arena"); G[g]={nome:MINI[g].nome,cor,tinta,ref,regra,n:[2,10],min:2,cat,tipo:({arena:"Arena",esporte:"Esporte",kart:"Kart"})[cat]+(MINI[g].times?", dois times":""),arena:true,un:MINI[g].un,un1:MINI[g].un1,
+  start(draw){ const s={pts:zero(),sem:R(1e9)}; if(g==="vala") s.q=draw("vfs",VFS,8); phase(s,"arena"); return s }, pend:()=>[], priv:()=>false, act(){}, next(){}, bot:()=>({}) } } }
+cataloga();
 if (typeof module !== "undefined") Object.assign(module.exports,{MINI,ARENAS,novaArena,passoArena,roboArena,TA,empacota,aplicaPacote,persegue});
