@@ -1,7 +1,7 @@
 // Personagens de Coroa e Caos: carrega as esculturas assadas (modelos/*.bin), liga ao esqueleto, veste a cor do time e anima.
 // As esculturas vêm de oficina/ (escultor.js, corpo.js, herois.js, tropas.js); aqui só entra o resultado.
 const Herois = (() => {
-  let T, ruido, amb=null; const geos=new Map(), PI=Math.PI, TIME=[["#2C63E6"],["#D2222B"]], V="?v=11";
+  let T, ruido, amb=null; const geos=new Map(), PI=Math.PI, TIME=[["#2C63E6"],["#D2222B"]], V="?v=12";
   const OSSOS=["raiz","quadril","coluna","peito","cabeca","bracoE","anteE","maoE","bracoD","anteD","maoD","coxaE","canelaE","peE","coxaD","canelaD","peD","capa1","capa2","capa3","solto","extra"];
   const PAI={quadril:"raiz",coluna:"quadril",peito:"coluna",cabeca:"peito",bracoE:"peito",anteE:"bracoE",maoE:"anteE",bracoD:"peito",anteD:"bracoD",maoD:"anteD",coxaE:"quadril",canelaE:"coxaE",peE:"canelaE",coxaD:"quadril",canelaD:"coxaD",peD:"canelaD",capa1:"peito",capa2:"capa1",capa3:"capa2",solto:"raiz",extra:"cabeca"};
 

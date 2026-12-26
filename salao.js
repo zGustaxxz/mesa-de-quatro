@@ -3,7 +3,7 @@ let aba = "mesa", cxHeroi = 0, cxVersao = "", cxModo = ["1","2","j"].includes(pe
 const naJornada = () => cxModo==="j"&&!rivalGente();
 const mapaSalao = () => S.s?mapaDe({cfg:S.s}):naJornada()?JORNADA[cxCap].mp:Fama.le().mp||"castelo";
 const cxPalco = () => naJornada()?[JORNADA[cxCap].k,1]:[HEROIS[cxHeroi],0];
-const troca = () => `<div class="troca" role="group" aria-label="Escolha a aba"><button data-h="aba:mesa" aria-pressed="${aba==="mesa"}">${NOME}</button><button data-h="aba:coroa" aria-pressed="${aba==="coroa"}">Coroa e Caos</button></div>`;
+const troca = () => `<div class="troca" role="group" aria-label="Escolha a aba"><button data-h="aba:mesa" aria-pressed="${aba==="mesa"}">${NOME}</button><button data-h="aba:coroa" aria-pressed="${aba==="coroa"}">Coroa e Caos</button><button data-h="aba:p09" aria-pressed="${aba==="p09"}">Protocolo 09</button></div>`;
 
 const Salao = (() => {
   let K, T, cena=null, cam, V=null, ant=0, hk="", modo="", treme=0, zoom=0, pula=0, lado=0, festa=0, larg="", mp="";
@@ -43,7 +43,7 @@ function fimCoroa() { const du=S.s.du||[0,1], p=S.s.pts, md=modAtual(), ch=S.s.c
 function heroiFim() { const du=S.s.du||[0,1], u=Duelo.ultimo(), t=Math.max(0,ladoGanhou(du,S.s.pts)), eu=u?u.eu:0, k=u&&u.hk&&(KS[u.hk[t][0]]||KS[u.hk[t][1]]); return [k||heroisDe(Baralhos.atual().c)[0]||HEROIS[0],t===eu?0:1] }
 const cxHabil = () => { if(!Salao.usa()) return; Duelo.som(cxPalco()[0]) };
 const HCX = {
-  aba(a){ if(S.s) return; aba=a==="coroa"?"coroa":"mesa"; guarda(ses,"m6:aba",aba); toca(...(aba==="coroa"?[294,440,587]:[392,523])); scrollTo(0,0); render() },
+  aba(a){ if(S.s) return; aba=["coroa","p09"].includes(a)?a:"mesa"; guarda(ses,"m6:aba",aba); toca(...({coroa:[294,440,587],p09:[220,262,330]}[aba]||[392,523])); scrollTo(0,0); render() },
   "cx-anda"(n){ if(naJornada()) return HCX["cx-cap"](cxCap+ +n); cxHeroi=(cxHeroi+ +n+HEROIS.length)%HEROIS.length; toca(392+cxHeroi*20); render() }, "cx-cap"(i){ cxCap=(+i+JORNADA.length)%JORNADA.length; toca(262+cxCap*24,196+cxCap*24); render() },
   "cx-modo"(m){ cxModo=m; if(m==="j") cxCap=Jornada.aberto(); guarda(loc,"m6:modo",m); toca(...({1:[392,523],2:[392,523,659],j:[196,294,392]}[m]||[392])); render() }, "cx-segue"(){ const n=limita((S.s?+S.s.ch:0)+1,0,JORNADA.length-1); cxModo="j"; cxCap=n; H.jogar("coroa~j"+n) }, "cx-fecha"(){ dlg().close(); toca(523) }, "cx-hab"(){ cxHabil() },
   "cx-baralho"(){ Montador.abre() },
