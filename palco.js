@@ -1,7 +1,7 @@
 // Palco: roda a Arena neste aparelho. Laço do jogo, direcional e botões na tela, teclado, placar, som e rede.
 // Desenho em 3D fica em arena3d.js; sem WebGL, cai para uma vista de cima em 2D.
 const Palco = (() => {
-  const EVR = ["passa","estoura","pega","ouro","bateu","splat","gol","chuta","fim","ponto","corta","toca","queima","cesta","aro","parou","senta","late","morde","poe","tiro","morre","cai","cura","salta","magia","hab","boom","bate","dobro","subita","grito"]; // o dono conta aos outros; o resto cada aparelho percebe sozinho
+  const EVR = ["passa","estoura","pega","ouro","bateu","splat","gol","chuta","fim","ponto","corta","toca","queima","cesta","aro","parou","senta","late","morde","poe","tiro","morre","cai","cura","salta","magia","hab","boom","bate","dobro","subita","grito","risco","pas","mapa"]; // o dono conta aos outros; o resto cada aparelho percebe sozinho
   let w=null, ch="", cfg=null, el=null, cv=null, dois=false, meus=[], ultMs=0, sobra=0, laco=0, enviado=0, seq=0, rel=null, visTo=0, evs=[], evId=0, evVisto=0, chegou={}, ctl=[], teclas=new Set(), fimEm=0, ouviEm=0, boot=0, bootDono=0, esperando=false, hudAntes="", batuque=0, contou=9;
   const J = () => MINI[w.g], mandona = () => !visita();
   const nulo = () => ({x:0,z:0,a:false,b:false});
