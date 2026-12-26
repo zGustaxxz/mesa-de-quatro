@@ -138,4 +138,18 @@ const PAPEIS = [
 {n:"Advogada", c:"#B45309", d:"Barra o despejo"},
 ];
 
-if (typeof module !== "undefined") module.exports = {BALELAS,BOAS,TIRADAS,TEMAS,ESCALAS,PALAVRAS,FRASES,PAPEIS};
+// Verdade ou Vala: [afirmação, é verdade?]
+const VFS = [
+["O polvo tem três corações.",true],["A Muralha da China é vista a olho nu da Lua.",false],["O Brasil faz fronteira com o Chile.",false],["Tomate é, para a botânica, uma fruta.",true],
+["Vênus é mais quente que Mercúrio.",true],["O coração humano fica todo do lado esquerdo do peito.",false],["A Torre Eiffel cresce alguns centímetros no verão.",true],["Morcegos são cegos.",false],
+["O Brasil já foi sede de duas Copas do Mundo masculinas.",true],["A capital da Austrália é Sydney.",false],["O mel pode durar anos sem estragar.",true],["O avestruz enfia a cabeça na areia quando tem medo.",false],
+["O abacaxi nasce em árvore.",false],["Banana é, para a botânica, uma baga.",true],["O Sol é uma estrela.",true],["Napoleão era baixíssimo para a época dele.",false],
+["Um dia em Vênus dura mais que um ano em Vênus.",true],["O raio nunca cai duas vezes no mesmo lugar.",false],["A Antártida é um deserto.",true],["Usamos só 10% do cérebro.",false],
+["O flamingo é rosa por causa do que come.",true],["O Equador é o único país cortado pela linha do Equador.",false],["O Pão de Açúcar fica no Rio de Janeiro.",true],["Camelo guarda água na corcova.",false],
+["Golfinho é mamífero.",true],["Aranha é inseto.",false],["O Amapá tem capital cortada pela linha do Equador.",true],["O ser humano adulto tem mais ossos que o bebê.",false],
+["O som viaja mais rápido na água que no ar.",true],["Brasília sempre foi a capital do Brasil.",false],["O cavalo-marinho macho é quem engravida.",true],["O Everest fica na América do Sul.",false],
+["A baleia-azul é o maior animal do mundo.",true],["Diamante é feito de vidro.",false],["A Rússia tem mais de um fuso horário.",true],["Pinguim vive no Polo Norte.",false],
+["O xadrez tem 64 casas no tabuleiro.",true],["Santos Dumont nasceu na França.",false],["A luz do Sol leva uns 8 minutos para chegar aqui.",true],["O violão comum tem cinco cordas.",false],
+];
+
+if (typeof module !== "undefined") module.exports = {BALELAS,BOAS,TIRADAS,TEMAS,ESCALAS,PALAVRAS,FRASES,PAPEIS,VFS};

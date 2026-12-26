@@ -1,6 +1,8 @@
 // Sala sem login. Os aparelhos trocam recados por servidores MQTT públicos, via WebSocket.
 // Usa todos os servidores ao mesmo tempo: basta um funcionar. Qualquer um pode ler esses servidores,
 // então cada recado vai cifrado (AES-GCM) com uma chave tirada do código da sala.
+// Para os minigames há ainda um canal direto entre os aparelhos (WebRTC), combinado por esses recados cifrados.
+// Se a rede de alguém não deixar abrir o canal direto, os mesmos dados seguem pelos servidores, mais espaçados.
 const Rede = (() => {
   const SERVIDORES = window.REDE_SERVIDORES || ["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://mqtt.eclipseprojects.io:443/mqtt","wss://test.mosquitto.org:8081/mqtt"];
   const ALFA = "abcdefghjkmnpqrstuvwxyz23456789", TAM = 6, BATIDA = 3000, SUMIU = 14000;
@@ -31,15 +33,24 @@ const Rede = (() => {
     const presenca=()=>{ clearTimeout(marca); marca=0; manda("p",meu) };
     const recebe=b=>{ chegada=chegada.then(async()=>{ if(fora||b.length<29) return; let m; try{ m=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},chave,b.slice(12)))) }catch{ return } if(!m||typeof m.p!=="string"||m.p.length>20||m.p===eu||!Number.isFinite(m.n)) return;
       let g=gente.get(m.p); if(!g){ if(gente.size>40) return; gente.set(m.p,g={n:0,visto:0,pres:null}) } if(m.n<=g.n) return; g.n=m.n; g.visto=Date.now(); // o mesmo recado chega por vários servidores: vale o primeiro
-      if(m.t==="tchau"){ g.pres=null; avisar() } else if(m.t==="p"&&m.d&&typeof m.d==="object"){ g.pres=m.d; avisar() } else if(m.t==="oi") presenca(); else if(m.t==="e") (ouve[m.k]||[]).forEach(f=>f({topic:m.k,data:m.d,peer:m.p,isMe:false,sameTab:false})) }) };
+      if(m.t==="tchau"){ g.pres=null; avisar() } else if(m.t==="p"&&m.d&&typeof m.d==="object"){ g.pres=m.d; avisar() } else if(m.t==="oi") presenca(); else if(m.t==="e"&&m.k==="rtc") combina(m.p,m.d).catch(()=>{}); else if(m.t==="e") (ouve[m.k]||[]).forEach(f=>f({topic:m.k,data:m.d,peer:m.p,isMe:false,sameTab:false})) }) };
+    const canais=new Map(), GELO=window.REDE_ICE||[{urls:["stun:stun.l.google.com:19302","stun:stun.cloudflare.com:3478"]}]; let ultJato=0;
+    const larga=p=>{ const c=canais.get(p); if(!c) return; canais.delete(p); try{ c.pc.close() }catch{} };
+    const novoCanal=(p,id)=>{ larga(p); const pc=new RTCPeerConnection({iceServers:GELO}), c={pc,id,dc:null,t:Date.now()}; canais.set(p,c); pc.onconnectionstatechange=()=>{ if(["failed","closed"].includes(pc.connectionState)&&canais.get(p)===c) larga(p) }; return c };
+    const escuta=(p,c,dc)=>{ c.dc=dc; dc.onmessage=e=>{ if(fora||typeof e.data!=="string"||e.data.length>20000) return; let m; try{ m=JSON.parse(e.data) }catch{ return } const g=gente.get(p); if(g) g.visto=Date.now(); if(m&&typeof m.k==="string"&&Object.hasOwn(ouve,m.k)) ouve[m.k].forEach(f=>f({topic:m.k,data:m.d,peer:p,isMe:false,sameTab:false})) } };
+    const reune=pc=>new Promise(r=>{ if(pc.iceGatheringState==="complete") return r(); const f=()=>{ if(pc.iceGatheringState==="complete") r() }; pc.addEventListener("icegatheringstatechange",f); setTimeout(r,1800) });
+    const combina=async(p,d)=>{ if(!d||d.a!==eu||typeof d.s!=="string"||typeof window.RTCPeerConnection!=="function") return; if(d.q==="o"){ const c=novoCanal(p,d.id); c.pc.ondatachannel=e=>escuta(p,c,e.channel); await c.pc.setRemoteDescription({type:"offer",sdp:d.s}); await c.pc.setLocalDescription(await c.pc.createAnswer()); await reune(c.pc); manda("e",{a:p,q:"r",id:d.id,s:c.pc.localDescription.sdp},{k:"rtc"}) } else { const c=canais.get(p); if(c&&c.id===d.id&&c.pc.signalingState==="have-local-offer") await c.pc.setRemoteDescription({type:"answer",sdp:d.s}) } };
+    const aberto=p=>canais.get(p)?.dc?.readyState==="open", tentou={};
+    const direto=async p=>{ if(aberto(p)||typeof window.RTCPeerConnection!=="function") return; const v=tentou[p]=tentou[p]||{n:0,t:0}, a=Date.now(); if(v.n>5||a-v.t<9000) return; v.n++; v.t=a; try{ const c=novoCanal(p,sorte(8)); escuta(p,c,c.pc.createDataChannel("j",{ordered:false,maxRetransmits:0})); c.dc.onopen=()=>{ v.n=0 }; await c.pc.setLocalDescription(await c.pc.createOffer()); await reune(c.pc); manda("e",{a:p,q:"o",id:c.id,s:c.pc.localDescription.sdp},{k:"rtc"}) }catch{ larga(p) } };
+    const jato=(k,d,ps)=>{ let t=null, resta=0; for(const p of ps){ if(aberto(p)){ const dc=canais.get(p).dc; if(dc.bufferedAmount<30000) try{ dc.send(t=t||JSON.stringify({k,d})) }catch{} } else resta++ } if(resta&&Date.now()-ultJato>=140){ ultJato=Date.now(); manda("e",d,{k}) } };
     // depois de a página dormir (celular bloqueado), dá tempo de a turma reaparecer antes de dizer que caiu
     const lista=()=>{ const a=Date.now(); if(a-ult>BATIDA*2.5) desde=a; const l=[{peer:eu,isMe:true,sameTab:true,presence:meu}]; for(const [k,g] of gente) if(g.pres&&a-Math.max(g.visto,desde)<SUMIU) l.push({peer:k,isMe:false,sameTab:false,presence:g.pres}); return l };
     const redes=SERVIDORES.map(u=>cliente(u,topico,recebe,()=>{ manda("oi",0); presenca() }));
     let estava=false; const batida=setInterval(()=>{ const a=Date.now(), on=redes.some(r=>r.pronto()); if(a-ult>BATIDA*2.5||(on&&!estava)) desde=a; estava=on; ult=a; if(on) presenca(); avisar() },BATIDA);
     const acorda=()=>{ if(document.visibilityState==="hidden") return; desde=ult=Date.now(); redes.forEach(r=>r.acorda()); manda("oi",0); presenca() }, tchau=()=>manda("tchau",0);
     document.addEventListener("visibilitychange",acorda); addEventListener("online",acorda); addEventListener("pagehide",tchau);
-    return { emit:(k,d)=>manda("e",d,{k}), on:(k,f)=>{ (ouve[k]=ouve[k]||[]).push(f) }, onPeers:f=>{ muda.push(f); avisar() }, peers:lista, connected:()=>redes.some(r=>r.pronto()), quantos:()=>redes.filter(r=>r.pronto()).length,
+    return { eu, jato, direto, diretos:()=>[...canais.keys()].filter(aberto).length, emit:(k,d)=>manda("e",d,{k}), on:(k,f)=>{ (ouve[k]=ouve[k]||[]).push(f) }, onPeers:f=>{ muda.push(f); avisar() }, peers:lista, connected:()=>redes.some(r=>r.pronto()), quantos:()=>redes.filter(r=>r.pronto()).length,
       presence:async p=>{ meu={...meu,...p}; if(!marca) marca=setTimeout(presenca,120) },
-      sai(){ manda("tchau",0).then(()=>{ fora=true; redes.forEach(r=>r.fecha()) }); clearInterval(batida); clearTimeout(marca); muda.length=0; document.removeEventListener("visibilitychange",acorda); removeEventListener("online",acorda); removeEventListener("pagehide",tchau) } } }
+      sai(){ manda("tchau",0).then(()=>{ fora=true; [...canais.keys()].forEach(larga); redes.forEach(r=>r.fecha()) }); clearInterval(batida); clearTimeout(marca); muda.length=0; document.removeEventListener("visibilitychange",acorda); removeEventListener("online",acorda); removeEventListener("pagehide",tchau) } } }
   return { entra, limpo, novo:()=>sorte(TAM), TAM };
 })();
