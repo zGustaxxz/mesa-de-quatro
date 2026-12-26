@@ -79,8 +79,31 @@ def estrelas():
             if i+1<len(p): A=np.array((a*q,b*q)); B=np.array(p[i+1])*q; v=B-A; t=np.clip(((X-A[0])*v[0]+(Z-A[1])*v[1])/(v@v),0,1); luz+=np.clip(1-np.hypot(X-A[0]-v[0]*t,Z-A[1]-v[1]*t)/.018,0,1)*.28
     c=c+cor('#e8e0ff')*(np.clip(luz,0,1)*.55*(1-m))[...,None]; c=pontos(c,(1-m)*(BOR<1.6),['#d8ceff','#ffffff'],260,1.2,2.4,4); c=c+cor('#8a6cff')*(sua(1.5-AZ,0,.7)*.18)[...,None]; c=leito(c,'#120c30',RIO+.06); return c,.12
 def doce():
-    c=grama('#f2b3c6','#f8c6d3',1.5,.045); m=sua(.78-np.minimum(np.where(AZ<8.35,cam,canto),liga),0,.06); m=np.maximum(m,sua(-TOR+(N2-.5)*.1,0,.06)); fx=np.abs(((X+.39)/.52)%1-.5); fz=np.abs((Z/.52)%1-.5); w=sua(np.minimum(.5-fx,.5-fz),.05,.17); wf=mis(np.broadcast_to(cor('#e6b87a'),c.shape),cor('#d19c5c'),w); wf=wf*(.97+.06*N2)[...,None]
+    c=grama('#a9dcc6','#bde8d2',1.5,.05); m=sua(.78-np.minimum(np.where(AZ<8.35,cam,canto),liga),0,.06); m=np.maximum(m,sua(-TOR+(N2-.5)*.1,0,.06)); fx=np.abs(((X+.39)/.52)%1-.5); fz=np.abs((Z/.52)%1-.5); w=sua(np.minimum(.5-fx,.5-fz),.05,.17); wf=mis(np.broadcast_to(cor('#e2a860'),c.shape),cor('#c08445'),w); wf=wf*(.97+.06*N2)[...,None]
     c=sombra_cam(c,m,.16); c=mis(c,wf,m); b=sua(.5-BOR+(np.sin(X*5)+np.sin(Z*5))*.09,0,.07); c=sombra_cam(c,b,.14); c=mis(c,np.broadcast_to(cor('#fff6f2'),c.shape),b); c=margem(c,'#fff2ec',.9,RIO+.34); c=leito(c,'#5a3020'); r=(1-m)*(BOR<1.9)*(BOR>.6)*(AZ>1.7); c=pontos(c,r,['#ffffff','#ff7fa6','#8fd8e8','#ffe07a','#b49cf0'],900,2.6,4,8); return c,.05
+def relogio():
+    veio=np.sin(X*34+N1*7+N2*3)*.5+.5; d,s=lajes(.62,3.1,21,X,Z,.37); c=pedra(cor('#a2764a'),d,s,cor('#6f4a2b'),.14,9,.02)*(1-.05*veio)[...,None]; ln=lambda q,l:np.clip((l-np.abs(q))*U+.5,0,1); ouro=np.broadcast_to(cor('#d9a94e'),c.shape); A2=np.where(AZ<8.35,np.abs(AX-PON),9); H2=np.where(AX<PON+.72,np.abs(AZ-8.35),9); bd=np.minimum(A2,H2); m=np.maximum(sua(.72-bd,0,.02),sua(-TOR,0,.02))
+    d2,s2=lajes(.72,.72,22,X+.0,Z,0); lat=pedra(cor('#d8bd86'),d2,s2,cor('#a98c57'),.07,10,.022); c=sombra_cam(c,m,.22); c=mis(c,lat,m); c=mis(c,ouro,ln(bd-.76,.03)*(TOR>.05)*.9); c=mis(c,ouro,ln(TOR,.035)*(bd>.72)*.9)
+    # mostrador no centro de cada lado
+    for q in (-1,1):
+        rx=X; rz=Z-q*4.35; r=np.hypot(rx,rz); an=np.arctan2(rx,-rz); fc=sua(1.62-r,0,.03); c=sombra_cam(c,fc,.2); c=mis(c,np.broadcast_to(cor('#efe0bd'),c.shape)*(.97+.05*N2)[...,None],fc); c=mis(c,ouro,ln(r-1.62,.07)); c=mis(c,cor('#8a6432'),ln(r-1.36,.012)*.7)
+        for k in range(12):
+            t=k*np.pi/6; u=rx*np.sin(t)-rz*np.cos(t); v=rx*np.cos(t)+rz*np.sin(t); g=.07 if k%3==0 else .035; c=mis(c,cor('#5b3a20'),np.clip((g-np.abs(v))*U+.5,0,1)*np.clip((.16-np.abs(u-1.2))*U+.5,0,1)*.85)
+    c=margem(c,'#6b4527',.8,RIO+.3); c=mis(c,ouro,ln(AZ-RIO-.22,.035)); md=sua(.4-BOR,0,.02); c=mis(c,np.broadcast_to(cor('#6b4527'),c.shape)*(.9+.14*veio)[...,None],md); c=mis(c,ouro,ln(BOR-.42,.025)*.9); return leito(c,'#2a1c14',RIO+.08),.1
+def assombrado():
+    c=grama('#4f6a63','#5d7a6c',1.5,.05); m=sua(.80-CAM+(N2-.5)*.34,0,.1); m=np.maximum(m,sua(-TOR+(N2-.5)*.26,0,.1)); d,s=lajes(.70,.52,33); lj=pedra(cor('#a59cb8'),d,s,cor('#6f6784'),.13,15); falta=(s>.88); lj=mis(lj,cor('#6a6a72'),falta*.75); c=sombra_cam(c,m,.2); c=mis(c,lj,m); c=mis(c,cor('#8a7fb0'),sua(N1,.5,.85)*.22)
+    for q in (-1,1):                                  # lua antiga no pátio
+        r=np.hypot(X,(Z-q*4.3)); f=(1-m)*(.55+.45*N2); g=np.clip(1-np.abs(r-1.35)/.045,0,1)+np.clip(1-np.abs(r-1.12)/.02,0,1)*.8
+        lua=np.minimum(.74-r,np.hypot(X-.34,Z-q*4.3+.16)-.62); g=np.maximum(g,np.clip(lua/.03,0,1)*.85)
+        for k in range(8): a=k*np.pi/4; g=np.maximum(g,np.clip(1-np.hypot(X-np.sin(a)*.95,Z-q*4.3-np.cos(a)*.95)/.05,0,1))
+        c=c+cor('#9af0c0')*(np.clip(g,0,1)*f*.30)[...,None]
+    c=pontos(c,(1-m)*(BOR<1.5)*(AZ>1.6),['#e88a3a','#c9b8e8','#7fa08a','#b8643a'],620,2,3.8,19); c=margem(c,'#3d4a52',.65); c=c+cor('#8affc0')*(sua(1.4-AZ,0,.7)*.09)[...,None]; return leito(c,'#1f5a54'),.16
+def mar():
+    r=np.sin((Z*1.1+N1*2.6+X*.25)*7)*.5+.5; c=mis(np.broadcast_to(cor('#63b3a6'),(H,W,3)),cor('#7cc5b2'),sua(N1,.3,.7)); c=c*(1-.03*r)[...,None]; m=sua(.80-CAM+(N2-.5)*.22,0,.1); m=np.maximum(m,sua(-TOR+(N2-.5)*.2,0,.1)); d,s=lajes(.74,.56,41); c=sombra_cam(c,m,.16); c=mis(c,pedra(cor('#e6cb9c'),d,s,cor('#b39468'),.10,12),m)
+    cx=np.abs(fbm(W,H,70,51)-.5); cy=np.abs(fbm(W,H,58,61)-.5); luz=np.clip(1-np.minimum(cx,cy)/.03,0,1); c=c+cor('#ffffff')*(luz*.10*sua(fbm(W,H,160,71),.35,.6))[...,None]   # luz dançando no fundo
+    for q in (-1,1):                                  # concha grande no pátio
+        rx=X; rz=(Z-q*4.7)*q; r=np.hypot(rx,rz); an=np.arctan2(rx,-rz); on=np.abs(np.sin(an*5.2)); f=sua(1.35+.07*on-r,0,.03)*(np.abs(an)<1.18); g=np.clip(1-on/.16,0,1)*(r>.2); c=mis(c,cor('#d8f0dc'),f*.42*(1-m)); c=mis(c,cor('#5fa89c'),f*g*.45*(1-m))
+    c=pontos(c,(1-m)*(BOR<1.6)*(AZ>1.6),['#ff9f8a','#fff2dc','#ffd27a','#d9a0e0'],700,2.2,4.2,29); c=margem(c,'#4f9fa0',.6); return leito(c,'#125a7a'),.08
 # entorno: cor calma, mais escura ou mais clara para longe, com poucas formas do tema
 def fundo(n,centro,longe,f=None):
     w=768; yy,xx=np.mgrid[0:w,0:w].astype(np.float32); d=np.hypot(xx-w/2,yy-w/2)/(w/2); c=mis(np.broadcast_to(cor(centro),(w,w,3)),cor(longe),sua(d,.15,.8)); a=fbm(w,w,200,31); b=fbm(w,w,60,41); c=c*(.95+.10*a)[...,None]
@@ -96,5 +119,12 @@ def f_ceu(c,xx,yy,d,a,b,w):
     for i in range(420): p,q=r.integers(4,w-4,2); k=r.random()**3; g=np.exp(-((xx[q-3:q+4,p-3:p+4]-p)**2+(yy[q-3:q+4,p-3:p+4]-q)**2)/(.5+k*.9)); c[q-3:q+4,p-3:p+4]+=(g*(60+150*k))[...,None]
     return c
 def f_doce(c,xx,yy,d,a,b,w): l=np.floor((xx+yy)/64)%2; return c*(1-.035*l)[...,None]
-F={'castelo':('#a9c27c','#8fb065',f_copas),'gelo':('#a9cbe0','#dcebf5',f_gelo),'vulcao':('#3a3038','#241c22',f_lava),'praia':('#5cc0c8','#3aa0b8',f_mar),'mesa':('#6d4229','#4a2a1a',f_madeira),'estrelas':('#2c2160','#140e34',f_ceu),'doce':('#fbe3e2','#f7cfd8',f_doce)}
-for n in (sys.argv[1:] or F): salva(globals()[n]()[0],n,globals()[n]()[1] if False else {'castelo':.14,'gelo':.1,'vulcao':.1,'praia':.06,'mesa':.06,'estrelas':.12,'doce':.05}[n]); fundo(n,*F[n]); print(n,os.path.getsize(f'{AQ}/../chao-{n}.webp')//1024,os.path.getsize(f'{AQ}/../fundo-{n}.webp')//1024,'KB')
+def f_tabuas(c,xx,yy,d,a,b,w):
+    t=np.floor(xx/64); v=np.sin(xx*.8+b*8)*.5+.5; j=np.minimum(xx%64,64-xx%64); c=c*(.94+.06*v)[...,None]*(1-.4*np.clip(1-j/1.8,0,1))[...,None]
+    for (p,q,R,n) in ((120,170,120,18),(650,210,95,14),(90,600,100,16),(690,620,130,20),(380,60,80,12),(400,715,85,14)):
+        r=np.hypot(xx-p,yy-q); an=np.arctan2(yy-q,xx-p); e=R*(1+.09*np.clip(np.sin(an*n)*3,-1,1)); m=np.clip(e-r,0,1)*np.clip(r-R*.62,0,1); m=np.maximum(m,np.clip(R*.22-r,0,1)); m=np.maximum(m,np.clip(R*.08-np.abs(np.sin(an*2.5))*r,0,1)*(r<R*.7)); c=mis(c,cor('#7d5a30'),m*.55)
+    return c
+def f_nevoa(c,xx,yy,d,a,b,w): return mis(c,cor('#8f86b8'),sua(a+b*.5,.6,.95)*.4)
+def f_fundo(c,xx,yy,d,a,b,w): e=np.abs(b-.5); return mis(c,cor('#dffcf4'),np.clip(1-e/.02,0,1)*.22*sua(a,.35,.6))
+F={'castelo':('#a9c27c','#8fb065',f_copas),'gelo':('#a9cbe0','#dcebf5',f_gelo),'vulcao':('#3a3038','#241c22',f_lava),'praia':('#5cc0c8','#3aa0b8',f_mar),'mesa':('#6d4229','#4a2a1a',f_madeira),'estrelas':('#2c2160','#140e34',f_ceu),'doce':('#e9a9bd','#d98aa6',f_doce),'relogio':('#4a3220','#2c1c12',f_tabuas),'assombrado':('#4a4668','#2a2744',f_nevoa),'mar':('#2f8fa0','#155a78',f_fundo)}
+for n in (sys.argv[1:] or F): salva(globals()[n]()[0],n,globals()[n]()[1] if False else {'castelo':.14,'gelo':.1,'vulcao':.1,'praia':.06,'mesa':.06,'estrelas':.12,'doce':.05,'relogio':.1,'assombrado':.16,'mar':.08}[n]); fundo(n,*F[n]); print(n,os.path.getsize(f'{AQ}/../chao-{n}.webp')//1024,os.path.getsize(f'{AQ}/../fundo-{n}.webp')//1024,'KB')

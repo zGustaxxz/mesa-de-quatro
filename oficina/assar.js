@@ -1,4 +1,4 @@
 // node assar.js [nomes...] : assa os modelos em ../modelos/<nome>.bin (batalha) e <nome>.g.bin (vitrine)
 const fs=require("fs"), path=require("path"), {assa}=require("./escultor"), M={...require("./herois.js")}; Object.assign(M,require("./cenario.js")); try { Object.assign(M,require("./tropas.js")) } catch(e){ if(e.code!=="MODULE_NOT_FOUND") throw e }
-Object.assign(M,require("./leva2.js")); Object.assign(M,require("./mapas.js"));
+Object.assign(M,require("./leva2.js")); Object.assign(M,require("./mapas.js")); Object.assign(M,require("./torres.js"),require("./bichos.js"));
 (async()=>{ const l=process.argv.slice(2), D=path.join(__dirname,"../modelos"), fz=l.length?l:Object.keys(M); for(const k of fz){ const S=M[k](), o=S.assa||{}; const r=await assa(S,{nome:k,...o,alto:process.env.SOBAIXO?(o.baixo||5200):(o.alto||26000)}); r.partes.forEach((p,i)=>p&&fs.writeFileSync(path.join(D,k+(i?"":".g")+".bin"),p.buf)); fs.writeFileSync(path.join(D,k+".json"),JSON.stringify(S.piv)); console.log(r.rel) } })().catch(e=>{ console.log("FALHOU",e.stack.slice(0,900)); process.exit(1) });
