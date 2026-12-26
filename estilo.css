@@ -211,3 +211,4 @@ body[data-modo=arena]{overflow:hidden;overscroll-behavior:none}body[data-modo=ar
 .bb.cheio:not(.caixa){background:#7C3AED!important;box-shadow:0 0 0 5px #FFC72C}.bts .bb:not(.caixa){font-size:clamp(15px,4.6vw,19px)}.bb.puxa:not(.caixa){font-size:38px!important}
 .abas{flex-wrap:wrap}@media(max-width:480px){.abas button:not(.caixa){padding:4px 10px;font-size:15px}}
 @media(min-width:900px){#mapa{top:96px;width:120px;height:148px}.abas{flex-wrap:nowrap}.abas button:not(.caixa){padding:5px 11px;font-size:15px}}
+#espera-a{position:absolute;left:50%;top:42%;translate:-50% -50%;margin:0;padding:12px 20px;background:#221C1A;color:#fff;border-radius:14px;font-weight:800;text-align:center;z-index:6}#espera-a[hidden]{display:none}

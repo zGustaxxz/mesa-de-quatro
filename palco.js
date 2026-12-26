@@ -2,16 +2,16 @@
 // Desenho em 3D fica em arena3d.js; sem WebGL, cai para uma vista de cima em 2D.
 const Palco = (() => {
   const EVR = ["passa","estoura","pega","ouro","bateu","splat","gol","chuta","fim","ponto","corta","toca","queima","cesta","aro","parou","senta","late","morde"]; // o dono conta aos outros; o resto cada aparelho percebe sozinho
-  let w=null, ch="", cfg=null, el=null, cv=null, dois=false, meus=[], ultMs=0, sobra=0, laco=0, enviado=0, seq=0, rel=null, visTo=0, evs=[], evId=0, evVisto=0, chegou={}, ctl=[], teclas=new Set(), fimEm=0, hudAntes="", batuque=0, contou=9;
+  let w=null, ch="", cfg=null, el=null, cv=null, dois=false, meus=[], ultMs=0, sobra=0, laco=0, enviado=0, seq=0, rel=null, visTo=0, evs=[], evId=0, evVisto=0, chegou={}, ctl=[], teclas=new Set(), fimEm=0, ouviEm=0, boot=0, bootDono=0, esperando=false, hudAntes="", batuque=0, contou=9;
   const J = () => MINI[w.g], mandona = () => !visita();
   const nulo = () => ({x:0,z:0,a:false,b:false});
 
   /* ---------- entrar e sair ---------- */
   function sync(a) { const c=a?`${a.g}|${a.k}|${a.cfg.sem}`:""; if(c===ch){ return } if(w) fecha(); ch=c; if(a) abre(a) }
-  function abre(a) { cfg=a; w=novaArena(a.g,N(),a.cfg); el=$("#palco"); sobra=0; ultMs=performance.now(); rel=null; visTo=-99; evs=[]; evVisto=0; chegou={}; fimEm=0; hudAntes=""; contou=9; seq=Math.max(seq+1,Date.now()); // contador segue crescendo mesmo depois de recarregar
+  function abre(a) { cfg=a; w=novaArena(a.g,N(),a.cfg); el=$("#palco"); sobra=0; ultMs=performance.now(); rel=null; visTo=-99; evs=[]; evVisto=0; chegou={}; fimEm=0; ouviEm=0; esperando=false; boot=Math.floor(Math.random()*1e9); hudAntes=""; contou=9; seq=Math.max(seq+1,Date.now()); // contador segue crescendo mesmo depois de recarregar
    
     meus=minhas().filter(i=>i<w.n).slice(0,2); dois=meus.length>1; const M=J(), toque=matchMedia("(pointer: coarse)").matches;
-    el.innerHTML=`<canvas id="arena2d" ${tem3d&&Cena.ok?"hidden":""}></canvas><div class="topo-a"><div id="relogio"></div><ul id="pl" class="${w.n>5?"muitos":""}"></ul></div><canvas id="mapa" width="200" height="248" ${M.cam==="tras"&&meus.length===1&&tem3d&&Cena.ok?"":"hidden"}></canvas><div id="aviso-a" role="status"></div><div id="regra-a"></div>
+    el.innerHTML=`<canvas id="arena2d" ${tem3d&&Cena.ok?"hidden":""}></canvas><div class="topo-a"><div id="relogio"></div><ul id="pl" class="${w.n>5?"muitos":""}"></ul></div><canvas id="mapa" width="200" height="248" ${M.cam==="tras"&&meus.length===1&&tem3d&&Cena.ok?"":"hidden"}></canvas><div id="aviso-a" role="status"></div><div id="regra-a"></div><p id="espera-a" role="status" hidden></p>
       <div class="ctls ${dois?"dois":""} ${toque?"":"mouse"}">${meus.map((i,n)=>`<div class="ctl ${M.parado&&M.a?"corre":""}" data-c="${n}" style="--c:${CORES[i]};--t:${TEXTO[i]}">${M.parado?"":`<div class="manche"><i class="base"></i><i class="pino"></i></div>`}<div class="bts">${M.a?`<button class="ba" data-b="a">${M.a}</button>`:""}<button class="bb ${M.parado?"puxa":""}" data-b="b">${M.b}</button></div></div>`).join("")||'<p class="assiste">Você está assistindo. Entra na próxima.</p>'}</div>`;
     ctl=meus.map(nulo); [...el.querySelectorAll(".ctl")].forEach(liga); el.hidden=false; cv=$("#arena2d"); regraCard(); if(tem3d&&Cena.ok&&typeof Palco3D!=="undefined"){ try{ Palco3D.monta(w,{meus,seats:S.seats}) }catch(e){ console.warn(e); cv.hidden=false } }
     cancelAnimationFrame(laco); laco=requestAnimationFrame(quadro); if(dlg().open) dlg().close(); scrollTo(0,0) }
@@ -36,7 +36,8 @@ const Palco = (() => {
   function quadro(ms) { if(!w) return; laco=requestAnimationFrame(quadro); anda(ms) }
   setInterval(()=>{ if(w&&performance.now()-ultMs>350) anda(performance.now()) },300); // aba em segundo plano: o jogo dos outros não para
   function anda(ms) { let dt=(ms-ultMs)/1000; if(dt<=0) return; ultMs=ms; dt=Math.min(dt,1.2); sobra+=dt; const dono=mandona(), sim=ALL.filter(daqui), fora=ALL.filter(i=>!sim.includes(i));
-    if(!dono&&rel!==null){ const alvo=ms/1000+rel, e=alvo-(w.t+sobra); if(Math.abs(e)>.4) { if(e>0) w.t+=e-.02; else sobra=0 } else sobra+=e*.08 } // relógio da partida segue o do dono
+    if(!dono&&!w.fim){ const calado=ouviEm?ms-ouviEm>1600:w.t>-.6, pausa=calado; if(pausa!==esperando){ esperando=pausa; const a=$("#espera-a"); if(a){ a.hidden=!pausa; a.textContent=`Esperando ${nm(S.seats.findIndex(x=>x.kind==="local"))} voltar...` } } if(pausa){ sobra=0; rede(ms,sim); if(cv&&!cv.hidden) desenha2d(); else if(typeof Palco3D!=="undefined") Palco3D.quadro(w,0); return } } // sem notícia do dono: congela junto, em vez de cada um seguir para um lado
+    if(!dono&&rel!==null){ const alvo=ms/1000+rel, e=alvo-(w.t+sobra); if(Math.abs(e)>.4) { w.t=alvo-.02; sobra=0 } else sobra+=e*.08 } // relógio da partida segue o do dono
     let q=0; while(sobra>=TA.passo&&q++<80){ sobra-=TA.passo; const ks={}; passoArena(w,sim,i=>{ if(ks[i]) return nulo(); const k=comando_(i); return k==="robo"?roboArena(w,i):k },TA.passo,dono); for(const i of fora) persegue(w.P[i],TA.passo) } if(q>=80) sobra=0;
     const novos=w.ev.splice(0); for(const e of novos){ efeito(e); if(dono&&EVR.includes(e[0])){ evs.push([++evId,w.t,...e.map(v=>typeof v==="number"?c2(v):v)]) } } evs=evs.filter(e=>e[1]>w.t-.7);
     rede(ms,sim); hud(); if(cv&&!cv.hidden) desenha2d(); else if(typeof Palco3D!=="undefined") Palco3D.quadro(w,dt);
@@ -46,12 +47,12 @@ const Palco = (() => {
   /* ---------- rede ---------- */
   const donoP = () => room&&room.peers().find(p=>p.presence.mesa&&J_&&p.presence.mesa.c===J_.code), deP = peer => { const p=room&&room.peers().find(p=>p.peer===peer); return p&&typeof p.presence.pid==="string"?p.presence.pid:null };
   function rede(ms, sim) { if(!room||!room.jato||ms-enviado<62) return; enviado=ms; const k=w.g+cfg.k;
-    if(mandona()){ if(!S.aberta) return; const ps=room.peers().filter(p=>!p.sameTab&&p.presence.at===S.code).map(p=>p.peer); if(!ps.length) return; room.jato("as",{k,n:++seq,t:c2(w.t),f:w.fim?c2(w.fim):0,P:w.P.map(p=>[...empacota(p),p.hc,c2(p.hx),c2(p.hz)]),h:w.h,m:w.fim?w.pts:0,e:evs},ps) }
+    if(mandona()){ if(!S.aberta) return; const ps=room.peers().filter(p=>!p.sameTab&&p.presence.at===S.code).map(p=>p.peer); if(!ps.length) return; room.jato("as",{k,b:boot,n:++seq,t:c2(w.t),f:w.fim?c2(w.fim):0,P:w.P.map(p=>[...empacota(p),p.hc,c2(p.hx),c2(p.hz)]),h:w.h,m:w.fim?w.pts:0,e:evs},ps) }
     else { const d=donoP(); if(!d) return; room.direto(d.peer); if(meus.length) room.jato("ap",{k,n:++seq,P:Object.fromEntries(meus.map(i=>[i,empacota(w.P[i])]))},[d.peer]) } }
   let vistoDe={};
   function recebe(m) { const d=m.data; if(!w||!d||m.isMe||d.k!==w.g+cfg.k||!Number.isFinite(d.n)) return;
     if(m.topic==="ap"){ if(!mandona()) return; const pid=deP(m.peer); if(!pid||!d.P||typeof d.P!=="object") return; const v=vistoDe[pid]; if(v&&v.c===ch&&d.n<=v.n) return; vistoDe[pid]={c:ch,n:d.n}; for(const i of ALL) if(d.P[i]&&S.seats[i].pid===pid){ const antes=perto_(i); if(aplicaPacote(w.P[i],d.P[i],.04)){ chegou[i]=performance.now(); percebe(i,antes) } } return }
-    if(mandona()||m.peer!==donoP()?.peer||d.n<=visTo||!Array.isArray(d.P)||d.P.length!==w.n||!Number.isFinite(d.t)) return; if(w.t>2&&d.t<w.t-3&&!w.fim) return abre(cfg); /* o dono recarregou: a partida recomeça para todos */ const pulou=visTo<0; visTo=d.n; const agora=performance.now()/1000, r=d.t-agora; rel=rel===null||Math.abs(r-rel)>1.5?r:Math.max(rel-.0015,r);
+    if(mandona()||m.peer!==donoP()?.peer||d.n<=visTo||!Array.isArray(d.P)||d.P.length!==w.n||!Number.isFinite(d.t)) return; if(d.b!==bootDono){ const novo=visTo>=0; bootDono=d.b; if(novo&&!w.fim){ abre(cfg); return } } /* o dono recarregou: a partida recomeça para todos */ const agora=performance.now()/1000, mudo=ouviEm?agora*1000-ouviEm:0, pulou=visTo<0||mudo>3200, r=d.t-agora; visTo=d.n; ouviEm=agora*1000; rel=rel===null||mudo>700||Math.abs(r-rel)>1.5?r:Math.max(rel-.003,r);
     d.P.forEach((a,i)=>{ const p=w.P[i]; if(!Array.isArray(a)) return; if(!meus.includes(i)){ const antes=perto_(i); aplicaPacote(p,a,.04); if(pulou){ p.x=p.ax; p.z=p.az } percebe(i,antes) } else { if(pulou&&d.t>1&&aplicaPacote(p,a)){ p.x=p.ax; p.y=Math.max(0,p.ay); p.z=p.az; p.ax=undefined; p.hv=p.hc=+a[10]||0 } if(Number.isFinite(a[10])&&a[10]!==p.hc){ p.hc=a[10]; p.hx=limita(+a[11]||0,-14,14); p.hz=limita(+a[12]||0,-14,14) } } });
     if(d.h&&typeof d.h==="object") w.h=limpa(d.h); for(const e of Array.isArray(d.e)?d.e:[]) if(Array.isArray(e)&&e[0]>evVisto){ evVisto=e[0]; if(EVR.includes(e[2])) efeito(e.slice(2)) } if(d.f&&!w.fim){ w.fim=d.f; w.pts=Array.isArray(d.m)?d.m.map(Number):null } }
   const perto_ = i => { const p=w.P[i]; return [p.vivo,p.dn,p.tn,p.tonto>0] };
