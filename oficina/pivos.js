@@ -1,0 +1,2 @@
+// junta os pivôs do esqueleto de cada escultura em ../pivos.js
+const fs=require("fs"),path=require("path"),D=path.join(__dirname,"../modelos"),o={};for(const f of fs.readdirSync(D))if(f.endsWith(".json"))o[f.slice(0,-5)]=JSON.parse(fs.readFileSync(path.join(D,f)),(k,v)=>typeof v==="number"?Math.round(v*1e4)/1e4:v);fs.writeFileSync(path.join(__dirname,"../pivos.js"),"// Pivôs do esqueleto de cada escultura (gerado por oficina/pivos.js).\nconst PIVOS="+JSON.stringify(o)+";\n");

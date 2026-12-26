@@ -24,7 +24,7 @@ G.role = {
       for(let n=0;n<d;n++){ s.pos[p]=(s.pos[p]+1)%QC; if(s.pos[p]===0){ s.mo[p]+=5; e.t.push([[p]," passou pela largada: +5"]) } if(s.pos[p]===s.cx&&s.mo[p]>=PRECO){ s.mo[p]-=PRECO; s.ca[p]++; e.c=1; e.t.push([[p]," levou um caneco de ouro!"]); this.muda(s) } }
       s.via[p]=s.pos[p]; const c=CASAS[s.pos[p]]; if(c==="a") s.mo[p]+=3; if(c==="v") s.mo[p]=Math.max(0,s.mo[p]-3); if(c==="p"){ s.mo[p]+=6; e.t.push([[p]," ganhou um presente: +6"]) } if(c==="t") e.t.push(pick(TRETAS_ROLE)(s,p,pick(ALL.filter(x=>x!==p)))); e.g=s.mo[p]-antes; s.ev.push(e) }
     s.in={}; s.auto=5200+Math.max(...s.d)*230; phase(s,"anda",true) },
-  next(s){ if(s.ph==="anda"){ delete s.auto; const l=ARENAS.filter(g=>!s.ja.includes(g)&&!(g==="cabo"&&N()>8)), g=pick(l); s.ja.push(g); s.mini={g,sem:R(1e9),q:g==="vala"?shuf(VFS).slice(0,8):undefined}; return phase(s,"mini") }
+  next(s){ if(s.ph==="anda"){ delete s.auto; const l=ARENAS.filter(g=>G[g].n[1]>=N()&&!s.ja.includes(g)&&!(g==="cabo"&&N()>8)), g=pick(l); s.ja.push(g); s.mini={g,sem:R(1e9),q:g==="vala"?shuf(VFS).slice(0,8):undefined,vs:R(5)<2&&(VERSAO_DE[g]||[]).length?pick(VERSAO_DE[g]):""}; return phase(s,"mini") }
     if(s.ph==="premio"){ delete s.auto; s.de=[...s.pos]; if(++s.r===s.tot){ s.pts=ALL.map(i=>s.ca[i]*1000+s.mo[i]); return s.over=true } phase(s,"dado") } },
   fimMini(s,pts){ s.g=pts.map(x=>[10,6,4][pts.filter(y=>y>x).length]??2); s.g.forEach((x,i)=>{ s.mo[i]+=x; if(x===10) s.vit[i]++ }); s.auto=6500; phase(s,"premio",true) },
   bot(s,i){ const f=this.falta(s,i); if(s.mo[i]>=PRECO+3&&f>=4&&f<=8) return {d:"t"}; if(s.mo[i]>=PRECO&&f<=3) return {d:Math.random()<.5?"n":"d"}; return {d:Math.random()<.75?"n":Math.random()<.5||s.mo[i]<6?"d":"t"} },

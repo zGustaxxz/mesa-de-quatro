@@ -10,10 +10,10 @@ const meuTime = (w,i) => w.P.map((_,j)=>j).filter(j=>j%2===i%2);
 /* ---------- direção de kart: aponta para onde quer ir, o carro vira aos poucos e escorrega ---------- */
 function dirige(w, i, k, dt, mx, mz, f) { const J=MINI[w.g], K=J.kart, p=w.P[i]; p.v=p.v||0; if(w.t<0){ p.v=p.vx=p.vz=0; return }
   if(p.tonto>0){ p.v*=Math.exp(-3*dt); p.vx*=Math.exp(-3*dt); p.vz*=Math.exp(-3*dt); return }
-  const vmax=K.v*(J.vel?J.vel(w,i):1)*(k.f||1), alvo=k.re?-K.v*.35:p.corre>0?K.dash||vmax:f>.15?vmax*Math.max(.45,f):0;
+  const V=vs(w), vmax=K.v*(J.vel?J.vel(w,i):1)*(k.f||1)*(V==="turbo"?1.22:1), alvo=k.re?-K.v*.35:p.corre>0?K.dash||vmax:f>.15?vmax*Math.max(.45,f):0;
   p.v+=limita(alvo-p.v,-(k.re?16:9)*dt,(p.corre>0?60:p.v>alvo?9:K.ac||9)*dt);
   if(f>.15) p.a+=limita(giraPara(p.a,Math.atan2(mx,mz))*7,-K.giro,K.giro)*dt*(.45+.55*Math.min(1,Math.abs(p.v)/4));
-  const g=Math.min(1,(K.grip||7)*dt); p.vx+=(Math.sin(p.a)*p.v-p.vx)*g; p.vz+=(Math.cos(p.a)*p.v-p.vz)*g }
+  const g=Math.min(1,(K.grip||7)*(V==="gelo"?.36:1)*dt); p.vx+=(Math.sin(p.a)*p.v-p.vx)*g; p.vz+=(Math.cos(p.a)*p.v-p.vz)*g }
 
 /* ---------- pistas do GP: linha central fechada, suavizada ---------- */
 const TRACADOS = [
@@ -70,7 +70,7 @@ kartbol:{ ...MINI.golzinho, nome:"Kartbol", cat:"kart", b:"Turbo", a:"Pular", ta
   lugar(w,i){ const t=i%2, k=i>>1, m=Math.ceil(w.n/2); return [(k-(m-1)/2)*1.75,(t?-1:1)*(3.2+(k%2)*1.5)] } },
 
 rastro:{ nome:"Moto Neon", cat:"kart", b:"Turbo", a:"Pular", tam:n=>[4.9+n*.3,6.4+n*.4], dur:90, un:"", raio:.25, fantasma:true, semTromba:true, arranco:.5, cd:3, cdPulo:3.2,
-  anda(w,i,k,dt,mx,mz,f){ const p=w.P[i]; if(w.t<0){ p.vx=p.vz=0; return } if(f>.2) p.a+=limita(giraPara(p.a,Math.atan2(mx,mz))*12,-5,5)*dt; const v=(3.9+Math.min(2.4,w.t*.04))*(p.corre>0?1.65:1); p.vx=Math.sin(p.a)*v; p.vz=Math.cos(p.a)*v },
+  anda(w,i,k,dt,mx,mz,f){ const p=w.P[i]; if(w.t<0){ p.vx=p.vz=0; return } if(f>.2) p.a+=limita(giraPara(p.a,Math.atan2(mx,mz))*12,-5,5)*dt; const v=(3.9+Math.min(2.4,w.t*.04))*(p.corre>0?1.65:1)*(vs(w)==="turbo"?1.25:1); p.vx=Math.sin(p.a)*v; p.vz=Math.cos(p.a)*v },
   dura:w=>limita(2+w.t*.09,2,6.5), comeca(w){ nasceEm(w,roda(w.n,Math.min(w.L[0]-.8,3+w.n*.2))); w.ras=w.P.map(()=>[]) },
   sempre(w){ if(w.t<0) return; const v=w.t-this.dura(w); w.P.forEach((p,i)=>{ const r=w.ras[i], u=r[r.length-1]; if(p.vivo){ const ar=p.y>.3; if(!u||hip(u[0]-p.x,u[1]-p.z)>.22) r.push([p.x,p.z,w.t,ar||u&&hip(u[0]-p.x,u[1]-p.z)>1.5?1:0]) } while(r.length&&(r[0][2]<v||!p.vivo&&r[0][2]<w.t-1)) r.shift() }) }, // [x, z, quando, 1 = buraco no rastro]
   livre(w,i,x,z,folga=.3){ if(Math.abs(x)>w.L[0]-folga*.5||Math.abs(z)>w.L[1]-folga*.5) return false; for(let j=0;j<w.ras.length;j++) for(const q of w.ras[j]) if(!q[3]&&!(j===i&&w.t-q[2]<.42)&&Math.abs(q[0]-x)<folga&&Math.abs(q[1]-z)<folga&&hip(q[0]-x,q[1]-z)<folga) return false; return true },
@@ -131,7 +131,7 @@ golfe:{ nome:"Minigolfe", cat:"esporte", b:"Tacar", a:"", semPulo:true, joga:.5,
   paredes(w,t=w.t){ const c=this.campo(w), l=c.p.slice(); if(c.m) l.push([Math.sin(t*c.m[3])*c.m[2],c.m[0],c.m[1],.25]); return l },
   largada(w,i){ const s=this.campo(w).s; return [s[0]+((i%5)-2)*.55*(w.n>2?1:.8)*(s[0]?.7:1),s[1]+(i>4?.75:0)] },
   comeca(w){ w.h={r:0,i:0,f:[],s:Array(w.n).fill(0)}; w.P=Array.from({length:w.n},(_,i)=>{ const [x,z]=this.largada(w,i); return novoP(x,z,Math.PI) }) },
-  anda(w,i,k,dt,mx,mz,f){ const p=w.P[i], v=hip(p.vx,p.vz); if(f>.15){ p.a=Math.atan2(mx,mz); p.fo=f } const at=Math.max(0,v-this.AT*dt-v*.28*dt); if(v>0){ p.vx*=at/v; p.vz*=at/v } if(p.bu===w.h.r||w.t<0){ p.vx=p.vz=0; return } if(k.b&&v<.9&&p.cd<=0&&p.fo){ const q=2+Math.min(1,p.fo)*10.2; p.vx=Math.sin(p.a)*q; p.vz=Math.cos(p.a)*q; p.ta=(p.ta||0)+1 } },
+  anda(w,i,k,dt,mx,mz,f){ const p=w.P[i], v=hip(p.vx,p.vz); if(f>.15){ p.a=Math.atan2(mx,mz); p.fo=f } const gl=vs(w)==="gelo"?.45:1, at=Math.max(0,v-this.AT*gl*dt-v*.28*gl*dt); if(v>0){ p.vx*=at/v; p.vz*=at/v } if(p.bu===w.h.r||w.t<0){ p.vx=p.vz=0; return } if(k.b&&v<.9&&p.cd<=0&&p.fo){ const q=2+Math.min(1,p.fo)*10.2; p.vx=Math.sin(p.a)*q; p.vz=Math.cos(p.a)*q; p.ta=(p.ta||0)+1 } },
   perigo(w,i){ const p=w.P[i], c=this.campo(w); if(p.r!==w.h.r){ if(p.r!==undefined){ const [x,z]=this.largada(w,i); Object.assign(p,{x,z,vx:0,vz:0,a:Math.PI}) } p.r=w.h.r; return } if(p.bu===w.h.r){ [p.x,p.z]=c.b; return }
     const [L,M]=w.L; if(Math.abs(p.x)>L-RG){ p.x=Math.sign(p.x)*(L-RG); p.vx*=-.78 } if(Math.abs(p.z)>M-RG){ p.z=Math.sign(p.z)*(M-RG); p.vz*=-.78 }
     for(const [x,z,a,b] of this.paredes(w)){ const nx=limita(p.x,x-a,x+a), nz=limita(p.z,z-b,z+b), dx=p.x-nx, dz=p.z-nz, d=hip(dx,dz); if(d>=RG) continue; if(d<1e-4){ p.z=z+(p.vz>0?-1:1)*(b+RG); p.vz*=-.78; continue } const u=dx/d, v=dz/d, q=p.vx*u+p.vz*v; p.x=nx+u*RG; p.z=nz+v*RG; if(q<0){ p.vx-=1.78*q*u; p.vz-=1.78*q*v } }

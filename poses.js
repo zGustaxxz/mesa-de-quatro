@@ -1,0 +1,89 @@
+// Movimento dos personagens de Coroa e Caos: respirar, correr, bater, usar habilidade. Só gira ossos; não decide nada.
+// Canal: b/a/m braço, ante e mão (D ou E); l/c/p coxa, canela e pé; q quadril, c coluna, t peito, h cabeça; ag agacha; y altura; r giro do corpo.
+Object.assign(Herois, (() => {
+  const PI=Math.PI, C=["bDx","bDz","bDy","aDx","aDy","mDx","mDz","bEx","bEz","bEy","aEx","aEy","mEx","mEz","lDx","lDz","cDx","pDx","lEx","lEz","cEx","pEx","qx","qy","qz","tx","ty","tz","hx","hy","hz","ag","y","rx","ry","rz","sx","sy","sz","ex","ez","es","k1","k2","k3"], I=Object.fromEntries(C.map((n,i)=>[n,i])), N=C.length;
+  const lim=(v,a,b)=>v<a?a:v>b?b:v, sua=(a,b,v)=>{ v=lim((v-a)/(b-a),0,1); return v*v*(3-2*v) }, mix=(a,b,k)=>a+(b-a)*k;
+  const cp=(...l)=>Object.assign({},...l), P=o=>Object.entries(o).map(([k,v])=>[I[k],v]);
+
+  /* ---------- descanso de cada um, conforme o que leva na mão ---------- */
+  const CAJ={bDx:-.35,bDz:.12,aDx:-.75,mDx:1.05,bEz:.14,bEx:-.1,aEx:-.35}, ESP={bDx:-.1,bDz:.2,aDx:-.7,mDx:.15,bEz:.16,bEx:-.15,aEx:-.45}, NEU={bDz:.16,bEz:.16,bDx:-.08,bEx:-.08,aDx:-.32,aEx:-.32}, BRUTO={bDz:.26,bEz:.26,bDx:-.12,bEx:-.12,aDx:-.3,aEx:-.3,tx:.1,hx:-.06,ag:.12}, MACHADO={bDx:-.3,bDz:.18,aDx:-1.15,mDx:.55,bEz:.2,aEx:-.4,bEx:-.05};
+  const LANCA={bDx:-.35,bDz:.1,aDx:-.7,mDx:1.15,bEx:-.35,bEz:.14,aEx:-.85}, ESCUDO={bDx:-.05,bDz:.22,aDx:-.65,mDx:.1,bEx:-.55,bEz:.12,aEx:-.65,ty:.14};
+
+  /* ---------- golpes: a preparação (A) e a batida (B) ---------- */
+  const G={
+    corte:[{bDx:-2.7,bDz:.45,aDx:-.9,mDx:-.2,ty:.6,tx:-.18,qy:.15,bEx:-.6,hy:-.3,lEx:-.35,cEx:.25,lDx:.25},{bDx:-.75,bDz:-.45,aDx:-.12,mDx:.35,ty:-.7,tx:.42,qy:-.2,bEx:.5,hy:.4,hx:-.2,lEx:-.75,cEx:.55,lDx:.45,cDx:.35,ag:.18,rx:.1}],
+    chicote:[{bDx:-2.9,bDz:.6,aDx:-1.1,ty:.8,tx:-.25,bEx:-.7,bEz:.5,hy:-.4,lDx:.3,lEx:-.3,cEx:.3},{bDx:-1.25,bDz:-.2,aDx:-.05,mDx:-.6,ty:-.75,tx:.5,bEx:.7,bEz:.6,hy:.45,hx:-.25,lEx:-.85,cEx:.6,lDx:.5,cDx:.3,ag:.2}],
+    soco:[{bDx:.9,bDz:.35,aDx:-1.9,ty:.75,tx:-.1,bEx:-1.1,aEx:-.7,hy:-.45,lEx:-.3,cEx:.3,lDx:.3},{bDx:-1.5,bDz:-.15,aDx:-.05,ty:-.75,tx:.3,bEx:.6,aEx:-1.2,hy:.45,lEx:-.7,cEx:.5,lDx:.45,cDx:.3,ag:.15}],
+    martelo:[{bDx:-2.8,bDz:.35,aDx:-1.1,mDx:-.3,ty:.55,tx:-.3,bEx:-1.6,bEz:.3,hy:-.25,hx:.1,lEx:-.5,cEx:.5,lDx:.25},{bDx:-.85,bDz:-.2,aDx:-.15,mDx:1.25,ty:-.45,tx:.6,bEx:.6,bEz:.5,hx:-.35,lEx:-.9,cEx:.7,lDx:.5,cDx:.4,ag:.35,rx:.12}],
+    gira:[{bDx:-1.2,bDz:1.1,aDx:-.4,mDx:1.4,ty:.9,bEx:-1,bEz:.7,ag:.2,lEx:-.3,lDx:.3},{bDx:-.6,bDz:1.45,aDx:-.1,mDx:1.5,ty:-.35,tx:.2,bEz:1.2,bEx:-.3,ag:.32,lEx:-.45,cEx:.4,lDx:.4,cDx:.4}],
+    estoca:[{bDx:.55,bDz:.25,aDx:-1.6,mDx:2.5,ty:.6,tx:-.1,hy:-.4,lEx:-.35,cEx:.3,lDx:.3,bEx:-.7},{bDx:-1.15,bDz:-.05,aDx:-.1,mDx:2.2,ty:-.6,tx:.3,hy:.4,hx:-.1,lEx:-.85,cEx:.6,lDx:.5,cDx:.25,ag:.18,bEx:.35}],
+    dupla:[{bDx:-2.4,bDz:.7,aDx:-.9,bEx:-2.4,bEz:.7,aEx:-.9,tx:-.3,hx:.15,lEx:-.3,cEx:.4,lDx:.2,y:.08},{bDx:-.8,bDz:-.6,aDx:-.15,bEx:-.6,bEz:-.6,aEx:-.15,tx:.55,ty:.3,hx:-.3,lEx:-.85,cEx:.6,lDx:.5,cDx:.35,ag:.25}],
+    cajado:[{bDx:-1.2,bDz:.5,aDx:-1.2,mDx:1.5,ty:.4,tx:-.18,bEx:-.5,bEz:.5,aEx:-1.2,hx:-.1,lDx:.2,lEx:-.15,cEx:.2},{bDx:-1.45,bDz:-.05,aDx:-.15,mDx:2.1,ty:-.4,tx:.22,bEx:.35,bEz:.4,aEx:-.4,lEx:-.5,cEx:.4,lDx:.3,ag:.08}],
+    lanca2:[{bDx:-2.7,bDz:.4,aDx:-1.2,ty:.65,tx:-.2,bEx:-1.2,bEz:.2,hy:-.35,lEx:-.35,cEx:.35,lDx:.25},{bDx:-1.05,bDz:-.25,aDx:-.05,mDx:.4,ty:-.6,tx:.38,bEx:.5,hy:.35,lEx:-.6,cEx:.45,lDx:.4,ag:.12}],
+    carta:[{bDx:-1.3,bDz:-.7,aDx:-1.7,ty:-.55,tx:.05,bEx:-.7,bEz:.3,aEx:-1,hy:.3,lEx:-.2,cEx:.2},{bDx:-1.4,bDz:.75,aDx:-.05,ty:.5,tx:.12,bEx:-.5,bEz:.5,aEx:-1.2,hy:-.2,lDx:-.45,cDx:.4,lEx:.3}],
+    palma:[{bDx:-.6,bDz:.6,aDx:-2,bEx:-.6,bEz:.6,aEx:-2,tx:-.2,hx:-.05,y:.05},{bDx:-1.6,bDz:.12,aDx:-.1,mDx:-1,bEx:-1.6,bEz:.12,aEx:-.1,mEx:-1,tx:.3,lEx:-.4,cEx:.35,lDx:.3}],
+    garra:[{bDx:-2.2,bDz:.7,aDx:-1,ty:.6,tx:-.15,bEx:-1,bEz:.4,aEx:-1.1,hy:-.4,hx:.1,lEx:-.3,cEx:.3},{bDx:-1.1,bDz:-.55,aDx:-.2,mDx:.4,ty:-.65,tx:.4,bEx:.4,bEz:.5,hy:.4,hx:-.25,lEx:-.7,cEx:.5,lDx:.4,ag:.15}],
+    orbe:[{bEx:-.4,bEz:.5,aEx:-2,ty:-.5,bDx:-.8,bDz:.5,aDx:-.8,tx:-.15,hy:.3},{bEx:-1.6,bEz:0,aEx:-.1,ty:.45,bDx:.3,bDz:.4,aDx:-.6,tx:.25,hy:-.25,lDx:-.5,cDx:.4,lEx:.3}],
+    arco:[{bEx:-1.5,bEz:.25,aEx:0,mEx:1.45,bDx:-1.35,bDz:.45,aDx:-2.1,ty:.75,hy:-.7,tx:-.05,lEx:-.25,lDx:.25},{bEx:-1.5,bEz:.25,aEx:0,mEx:1.45,bDx:-.7,bDz:1.1,aDx:-1.5,ty:.8,hy:-.72,tx:.02,lEx:-.25,lDx:.25}],
+    reza:[{bDx:-1.6,bDz:.4,aDx:-.7,mDx:1.6,bEx:-1.6,bEz:.5,aEx:-.6,tx:-.2,hx:-.3},{bDx:-2.3,bDz:.5,aDx:-.3,mDx:2.2,bEx:-2.3,bEz:.7,aEx:-.3,tx:-.25,hx:-.4,y:.06}],
+  };
+
+  /* ---------- habilidades: [segundos, pose] ---------- */
+  const ABRE={bDx:-1.2,bDz:1.1,aDx:-.4,bEx:-1.2,bEz:1.1,aEx:-.4,tx:-.3,hx:-.25}, CEU={bDx:-2.7,bDz:.25,aDx:-.15,mDx:2.4,bEx:-.6,bEz:.8,aEx:-1.1,tx:-.25,hx:-.45};
+  const HAB={
+    infernal:{T:.95,k:[[0,{ag:.4,tx:.35,bDx:.7,bDz:.6,aDx:-.8,bEx:-.8,aEx:-1.4,hx:-.3,lEx:-.6,cEx:.7,lDx:.4}],[.12,{tx:.6,rx:.32,bDx:-2.6,bDz:.8,aDx:-.3,bEx:.9,bEz:.5,hx:-.55,lEx:-1.1,cEx:.7,lDx:.9,cDx:.7}],[.6,{tx:.5,ty:-.7,bDx:-.9,bDz:-.4,aDx:0,bEx:.7,bEz:.7,hx:-.3,ag:.35,lEx:-1,cEx:.9,lDx:.6,cDx:.4}]]},
+    cosmico:{T:1.15,k:[[0,{ag:.5,qy:1.1,tx:.3,bDz:.9,bEz:.9}],[.1,{ag:.62,qy:1.25,hy:-1.05,tx:.28,bDx:-.2,bDz:1.45,aDx:-.25,bEx:.1,bEz:1.35,aEx:-.35,lDz:.25,lEz:.25}],[.56,{ag:.7,qy:1.3,ry:1.6,hy:-1.3,tx:.35,bDx:-.5,bDz:1.6,bEz:1.6,lDz:.25,lEz:.25}],[.72,{ag:.6,qy:1.25,ry:3.14,hy:-1,tx:.2,bDz:1.4,bEz:1.4,lDz:.25,lEz:.25}]]},
+    cartas:{T:1.5,k:[[0,{bDx:-1.5,bDz:-.6,aDx:-1.6,bEx:-1.5,bEz:-.6,aEx:-1.6,tx:.25,hx:.25,ag:.25}],[.24,{bDx:-2.6,bDz:.75,aDx:-.1,bEx:-2.6,bEz:.75,aEx:-.1,tx:-.4,hx:-.45,y:.1}],[.7,{bDx:-2.1,bDz:.9,aDx:-.2,bEx:-2.1,bEz:.9,aEx:-.2,tx:-.25,hx:-.3,y:.06}],[1.2,{bDx:-.5,bDz:.9,aDx:-.2,bEx:-.7,bEz:-.3,aEx:-1.5,tx:.45,hx:.2,lEx:-.3}]]},
+    colosso:{T:1.45,k:[[0,{ag:.75,tx:.55,bDx:.6,bEx:.6,bDz:.4,bEz:.4,hx:-.4}],[.14,{ag:0,tx:-.35,bDx:-2.8,bEx:-2.8,bDz:.35,bEz:.35,aDx:-.6,aEx:-.6,lEx:-.7,cEx:1.1,lDx:-.3,cDx:1.1,hx:.1}],[.66,{ag:.85,tx:.95,bDx:-.95,bEx:-.95,bDz:.1,bEz:.1,aDx:0,aEx:0,hx:-.6}],[1.2,{ag:.6,tx:.7,bDx:-.75,bEx:-.75,hx:-.5}]]},
+    metal:{T:2.5,k:[[0,{bDx:-1.4,bDz:1.2,bEx:-1.4,bEz:1.2,tx:-.2,ag:.15}],[.2,{bDx:-1.9,bDz:.9,aDx:-.5,mDx:-.8,bEx:-1.9,bEz:.9,aEx:-.5,mEx:-.8,tx:-.3,hx:-.2,y:.32,lDx:.15,cDx:.35,pDx:.5,lEx:-.1,cEx:.3,pEx:.5}],[2.2,{bDx:-1.4,bDz:-.3,aDx:-.8,bEx:-1.4,bEz:-.3,aEx:-.8,tx:.35,y:.1}]]},
+    trovao:{T:1.4,k:[[0,{ag:.45,tx:.3,bDx:.4,aDx:-1}],[.12,cp(CEU,{y:.18,lDx:.1,cDx:.3,pDx:.5,lEx:-.2,cEx:.5,pEx:.5,mDx:2.1})],[1.15,{bDx:-.7,bDz:-.1,aDx:-.1,mDx:1.4,tx:.6,ag:.5,bEz:.8,hx:-.3,lEx:-.6,cEx:.5}]]},
+    lua:{T:1.6,k:[[0,{ag:.5,tx:.5,bDx:-1.4,bDz:-.7,aDx:-1.5,bEx:-1.4,bEz:-.7,aEx:-1.5,hx:.3}],[.25,{ag:.45,tx:.65,rx:.25,bDx:.9,bDz:.35,bEx:.9,bEz:.35,hx:-.5,lEx:-1,cEx:.8,lDx:.8,cDx:.6}],[1.13,{ag:.25,tx:.15,ry:6.283,bDx:-1.45,bDz:1.4,aDx:0,bEx:-1.45,bEz:1.4,aEx:0,hx:-.2,lEx:-.5,cEx:.4,lDx:.5}]]},
+    verde:{T:1.25,k:[[0,{bDx:-2.4,bDz:.3,aDx:-.4,mDx:2.5,bEx:-2,bEz:.7,tx:-.3,hx:-.35,y:.05}],[.34,{bDx:-.9,bDz:.1,aDx:-.3,mDx:1.2,bEx:-.7,bEz:.9,aEx:-.2,tx:.5,ag:.75,hx:-.35,lEx:-.4,cEx:.3}],[1,{bDx:-1,bDz:.15,aDx:-.3,mDx:1.2,bEx:-1.7,bEz:.9,tx:.1,ag:.35}]]},
+    tempo:{T:1.5,k:[[0,{ag:.3,tx:.2,bEx:-1.4,bEz:-.3,aEx:-1.2}],[.2,cp(CEU,{bEx:-1.5,bEz:.9,aEx:-.1,mEx:-1,y:.26,pDx:.5,pEx:.5,ez:2})],[1.1,{bDx:-1.2,bDz:.4,aDx:-.4,mDx:1.6,bEx:-1.4,bEz:1,y:.16,ez:4}]]},
+    sombras:{T:1.55,k:[[0,{tx:.45,bDx:-1.3,bDz:-.6,aDx:-1.4,bEx:-1.3,bEz:-.6,aEx:-1.4,hx:.4,ag:.3}],[.25,cp(ABRE,{bDx:-1.5,bEx:-1.5,bDz:1.3,bEz:1.3,hx:-.6,tx:-.45,y:.3,lDx:.1,cDx:.3,pDx:.6,lEx:-.15,cEx:.45,pEx:.6,k1:1})],[1.3,{tx:.2,bDx:-.9,aDx:-1.6,y:.05}]]},
+    rainha:{T:1.35,k:[[0,{ag:.35,tx:.35,bDx:-.3,bDz:.6,mDx:.4,bEx:-.3,bEz:.6}],[.3,{bDx:-2.5,bDz:.45,aDx:-.2,mDx:2.7,bEx:-2.5,bEz:.5,aEx:-.2,mEx:-.6,tx:-.32,hx:-.3,y:.12}],[1,{bDx:-1.5,bDz:.6,aDx:-.2,mDx:1.7,bEx:-1.5,bEz:.6,tx:0}]]},
+    vacuo:{T:2,k:[[0,{bEx:-.9,bEz:.2,aEx:-1.6,tx:.2,ag:.2}],[.22,{bEx:-2.2,bEz:.3,aEx:-.2,mEx:-1,bDx:-.7,bDz:1,aDx:-1.2,tx:-.25,hx:-.35,y:.12}],[1.45,{bEx:-1.4,bEz:-.2,aEx:-.9,bDx:.4,bDz:.6,aDx:-1.3,tx:.4,ag:.35,hx:-.2,lEx:-.5,cEx:.4,lDx:.4}],[1.8,{bEx:-1,aEx:-1.2,tx:.1}]]},
+  };
+  for(const k in HAB) for(const f of HAB[k].k) f[1]=P(f[1]);
+  for(const k in G) G[k]=G[k].map(P);
+  // tp: h gente, q bicho, v voador, r roda, x prédio. e: altura no campo. h: altura da barra de vida
+  const D=(o)=>({tp:"h",e:.9,...o});
+  const DE={ infernal:D({e:1.12,i:cp(NEU,{tx:.08,bDz:.24,bEz:.24}),g:"chicote"}), cosmico:D({e:1.08,i:cp(NEU,{ag:.22,bDz:.55,bEz:.5,qy:.4,hy:-.3,aDx:-.5}),g:"palma",voa:.1,prancha:1}), cartas:D({e:1.04,i:cp(NEU,{bEx:-.55,aEx:-1.1,bDx:-.2,aDx:-.9,ty:.1}),g:"carta"}), colosso:D({e:1.3,i:BRUTO,g:"soco",peso:1}), metal:D({e:1.08,i:cp(NEU,{bDz:.35,bEz:.35,aDx:-.7,aEx:-.7}),g:"palma",voa:.16}), trovao:D({e:1.12,i:cp(MACHADO,{bEz:.3}),g:"martelo"}),
+    lua:D({e:1.04,i:cp(ESP,{bDz:.3,bEx:-.1,bEz:.3,aEx:-.7,ag:.12,tx:.12}),g:"dupla"}), verde:D({e:1.04,i:CAJ,g:"cajado"}), tempo:D({e:1.08,i:CAJ,g:"cajado"}), sombras:D({e:1.08,i:cp(NEU,{bEx:-.35,aEx:-1.2,bEz:.05}),g:"garra"}), rainha:D({e:1.06,i:CAJ,g:"cajado",desliza:1}), vacuo:D({e:1.16,i:cp(NEU,{bEx:-.55,aEx:-.85,bEz:.24,bDz:.3}),g:"orbe",peso:.5}),
+    soldado:D({e:.8,i:LANCA,g:"estoca"}), escudeiro:D({e:.92,i:ESCUDO,g:"corte"}), diabrete:D({e:.64,i:LANCA,g:"estoca"}), assassina:D({e:.88,i:cp(ESP,{ag:.2,tx:.2,bEx:-.1,aEx:-.8,bEz:.3}),g:"dupla"}), barbaro:D({e:.98,i:MACHADO,g:"gira",giro:1}), arqueira:D({e:.88,i:cp(NEU,{bEx:-.5,aEx:-.4}),g:"arco"}), alquimista:D({e:.86,i:cp(NEU,{bDx:-.3,aDx:-1.1}),g:"lanca2"}), feiticeira:D({e:.88,i:CAJ,g:"cajado"}), cleriga:D({e:.88,i:CAJ,g:"reza"}), ogro:D({e:1.16,i:cp(BRUTO,{bDx:-.3,aDx:-1.2,mDx:.4}),g:"martelo",peso:1}), gargula:D({tp:"h",asas:1,e:.88,i:NEU,voa:.9}),
+    lobo:{tp:"q",e:1.12,bate:"morde"}, javali:{tp:"q",e:1.16,bate:"chifre"}, cavaleiro:{tp:"q",e:.94,bate:"lanca"}, dragao:{tp:"v",e:1.16,voa:.95,f:7}, morcego:{tp:"v",e:.86,voa:1.05,f:17}, ariete:{tp:"r",e:1.12}, torre:{tp:"x",e:1}, sede:{tp:"x",e:1}, portal:{tp:"x",e:.95}, balista:{tp:"x",e:1}, sino:{tp:"x",e:.85}, cristal:{tp:"x",e:.9} };
+  const nome=k=>({soldados:"soldado",diabretes:"diabrete",morcegos:"morcego"}[k]||k), jeito=k=>DE[nome(k)]||{tp:"x",e:1};
+  for(const k in DE) if(DE[k].i) DE[k].i=P(DE[k].i);
+
+  const alvo=new Float32Array(N), poe=(l,w)=>{ if(w>0) for(const [i,v] of l) alvo[i]+=(v-alvo[i])*w };
+  // s: t relógio, dt, p fase do passo, v velocidade 0 a 1, g segundos desde o golpe, ca cadência, luta 0/1, hk e h: habilidade e segundos nela, mira giro da peça de cima, id
+  function pose(b, s) { const k=b.k, d=jeito(k), o=b.ossos, t=s.t||0, id=s.id||0, dt=s.dt, v=s.v||0, p=s.p||0, g=s.g===undefined?99:s.g, ca=s.ca||1.2, q=b.q||(b.q=new Float32Array(N)), A=alvo; A.fill(0); let rate=16;
+    // força do golpe: prepara antes da hora, bate, volta
+    const prep=s.luta?sua(ca-.34,ca-.06,g):0, bate=g<.3?1:1-sua(.3,.52,g); let H=s.hk&&HAB[s.hk], na=!!(H&&s.h>=0&&s.h<H.T);
+    if(d.tp==="h") { const r=Math.sin(t*2.1+id), cor=Math.min(1,v*1.4), w=d.voa&&!d.asas?0:d.desliza?cor*.25:cor, pe=d.peso||0; poe(d.i,1); A[I.tx]+=r*.025; A[I.hx]-=r*.02; A[I.hy]+=Math.sin(t*.7+id*2)*.12*(1-cor); A[I.bDz]+=r*.02; A[I.bEz]+=r*.02; A[I.y]=d.voa&&!d.asas?d.voa+Math.sin(t*2.4+id)*.04:0;
+      if(w>0){ const S=Math.sin(p), Q=Math.cos(p), a=.85-pe*.25; A[I.lDx]+=-S*a*w; A[I.lEx]+=S*a*w; A[I.cDx]+=(.35+Math.max(0,-Q)*1.15+.1)*w*(1-pe*.3); A[I.cEx]+=(.35+Math.max(0,Q)*1.15+.1)*w*(1-pe*.3); A[I.pDx]+=S*.3*w; A[I.pEx]-=S*.3*w; A[I.bEx]+=-S*.65*w; A[I.bDx]+=S*.4*w; A[I.ty]+=S*.17*w; A[I.qy]-=S*.13*w; A[I.tx]+=.18*w; A[I.hx]-=.12*w; A[I.rz]+=S*.045*(1+pe)*w; A[I.y]+=Math.abs(Q)*.09*w*(1-pe*.4)-.03*w }
+      if(cor>0&&!w||d.voa) { A[I.tx]+=.22*cor; A[I.lDx]+=.18*cor; A[I.lEx]+=.05*cor; A[I.cDx]+=.25; A[I.cEx]+=.1; A[I.pDx]+=.35; A[I.pEx]+=.3 }
+      if(d.prancha){ A[I.cDx]=A[I.cEx]=A[I.pDx]=A[I.pEx]=0; A[I.lDx]=A[I.lEx]=0; A[I.rx]+=.1*cor; A[I.rz]+=Math.sin(t*1.7+id)*.05; A[I.qy]+=.5*cor; A[I.hy]-=.45*cor }
+      if(d.asas){ const f=Math.sin(t*9+id); for(const e of "DE"){ A[I["b"+e+"x"]]=0; A[I["b"+e+"y"]]=0; A[I["b"+e+"z"]]=f*.5; A[I["a"+e+"x"]]=0; A[I["m"+e+"x"]]=0 } A[I.y]=-f*.05; A[I.tx]+=.25+.3*cor+bate*.3; A[I.lDx]=.3+bate*-.9; A[I.lEx]=.15+bate*-1.1; A[I.cDx]=.6-bate*.4; A[I.cEx]=.8-bate*.5; A[I.pDx]=A[I.pEx]=.4; A[I.rx]=prep*-.3+bate*.35; rate=30 }
+      const m=d.g&&G[d.g]; if(m&&!na){ const f=g<.075&&!d.giro?g/.075:1; if(prep) poe(m[0],prep); if(bate>0){ poe(m[0],bate*(1-f)); poe(m[1],bate*f); rate=g<.12?46:g<.3?26:13 } if(d.giro&&g<.42) A[I.ry]+=-sua(0,.42,g)*PI*2 }
+    } else if(d.tp==="q") { const c=Math.min(1,v*1.3), S=Math.sin(p), Q=Math.cos(p), S2=Math.sin(p+.7), Q2=Math.cos(p+.7), a=.72*c, lento=k==="cavaleiro"?.9:1; const pata=(e,f,x)=>{ const u=Math.sin(p+x), w=Math.cos(p+x); A[I[f+e+"x"]]+=-u*a*lento; return Math.max(0,w)*c }; A[I.aDx]=-pata("D","b",0)*1.1; A[I.aEx]=-pata("E","b",.8)*1.1; A[I.cDx]=pata("D","l",3.3)*.9; A[I.cEx]=pata("E","l",4)*.9; A[I.mDx]=-A[I.aDx]*.6; A[I.mEx]=-A[I.aEx]*.6; A[I.y]=Math.abs(Math.sin(p*.5+.4))*.09*c; A[I.qx]=Math.sin(p+.5)*.07*c; A[I.hx]=Math.sin(p)*.1*c+Math.sin(t*1.6+id)*.04; A[I.hy]=Math.sin(t*.8+id)*.15*(1-c); A[I.k2]=Math.sin(t*(4+c*5)+id)*.22; A[I.k1]=.1-c*.3;
+      if(d.bate==="lanca"){ A[I.sx]=s.emb?-.05:-.42+Math.sin(p)*.05*c; A[I.sx]+=prep*-.35; A[I.rx]+=prep*-.16; if(bate>0){ A[I.sx]=mix(A[I.sx],.12,bate); A[I.sz]=0; A[I.tx]+=bate*.1; rate=g<.12?44:16 } }
+      else { A[I.hx]+=prep*(d.bate==="chifre"?.6:-.4); A[I.rx]+=prep*-.12; if(bate>0){ A[I.hx]=mix(A[I.hx],d.bate==="chifre"?-.75:.42,bate); A[I.rx]+=bate*(d.bate==="chifre"?-.24:.16); A[I.bDx]-=bate*.5; A[I.bEx]-=bate*.3; rate=g<.12?44:15 } }
+    } else if(d.tp==="v") { const f=Math.sin(t*d.f+id), f2=Math.sin(t*d.f+id-.8); A[I.bDz]=f*.62+.1; A[I.bEz]=f*.62+.1; A[I.aDy]=0; A[I.mDz]=f2*.6; A[I.mEz]=f2*.6; A[I.y]=-f*(d.f>12?.05:.07); A[I.rx]=.18*v; A[I.hx]=Math.sin(t*2+id)*.05-.1*v; A[I.k1]=Math.sin(t*2.2+id)*.12; A[I.k2]=Math.sin(t*2.2+id-.7)*.2; A[I.k3]=Math.sin(t*2.2+id-1.4)*.28; A[I.lDx]=A[I.lEx]=.25+.4*v; A[I.rx]+=prep*-.25; A[I.hx]+=prep*-.55; if(bate>0){ A[I.hx]=mix(A[I.hx],.32,bate); A[I.rx]=mix(A[I.rx],.22,bate) } rate=34 }
+    else if(d.tp==="r") { A[I.sz]=0; A[I.y]=Math.abs(Math.sin(p*1.7))*.03*v; const r=p*1.35; o.bracoD.rotation.x=o.bracoE.rotation.x=o.coxaD.rotation.x=o.coxaE.rotation.x=r; o.solto.position.z=o.solto.b0.z+(g<.1?mix(-.4,.42,g/.1):g<.4?mix(.42,0,(g-.1)/.3):-.4*prep); o.raiz.position.y=A[I.y]; o.raiz.rotation.z=Math.sin(p*2.1)*.02*v; return }
+    else { const c=o.solto; if(k==="portal") c.rotation.z=-t*1.5; else if(k==="cristal"){ c.rotation.y=t*.9; c.position.y=c.b0.y+Math.sin(t*1.8)*.07 } else if(k==="sino") c.rotation.x=g<1.6?Math.sin(g*8.5)*.62*Math.exp(-g*1.9):Math.sin(t*1.4)*.04; else if(s.mira!==undefined){ let e=s.mira-(c.rotation.y%(PI*2)); e=Math.atan2(Math.sin(e),Math.cos(e)); c.rotation.y+=e*(dt===undefined?1:1-Math.exp(-dt*9)); const u=g<.3?Math.sin(g/.3*PI):0; if(k!=="sede"){ c.position.z=c.b0.z-Math.cos(c.rotation.y)*u*.13; c.position.x=c.b0.x-Math.sin(c.rotation.y)*u*.13 } else c.rotation.x=-u*.25 } return }
+    if(na){ const L=H.k; let i=0; while(i<L.length-1&&s.h>=L[i+1][0]) i++; const a=L[i], fim=sua(H.T-.25,H.T,s.h); if(i===0||s.h-a[0]<.12&&i>0){ poe(L[Math.max(0,i-1)][1],1-fim); poe(a[1],(i===0?sua(0,.09,s.h):sua(0,.12,s.h-a[0]))*(1-fim)) } else poe(a[1],1-fim); rate=30; if(s.hk==="metal"||s.hk==="tempo"||s.hk==="sombras") A[I.y]+=Math.sin(s.h*5)*.03 }
+    if(s.tonto){ A[I.hz]+=Math.sin(t*5)*.25; A[I.hx]+=.3; A[I.tz]+=Math.sin(t*5+1)*.08; A[I.bDz]+=.1 }
+    // suaviza até a pose; em giros inteiros volta sem desenrolar
+    const kk=dt===undefined?1:1-Math.exp(-dt*rate); const iy=I.ry; if(q[iy]-A[iy]>PI) q[iy]-=PI*2; if(q[iy]-A[iy]<-PI*1.2&&!(na||d.giro&&g<.42)) q[iy]+=PI*2; for(let i=0;i<N;i++) q[i]+=(A[i]-q[i])*(i===iy&&d.giro&&g<.45?1:kk);
+    const x=n=>q[I[n]], ag=lim(q[I.ag],0,1)*1.15, bx=(o2,X,Y,Z)=>o2.rotation.set(X,Y,Z);
+    o.raiz.position.y=q[I.y]; o.quadril.position.y=o.quadril.b0.y-.62*(1-Math.cos(ag)); o.raiz.rotation.order="YXZ"; bx(o.raiz,x("rx"),x("ry"),x("rz")); bx(o.quadril,x("qx"),x("qy"),x("qz")); bx(o.coluna,x("tx")*.45,x("ty")*.45,x("tz")*.5); bx(o.peito,x("tx")*.55,x("ty")*.55,x("tz")*.5); bx(o.cabeca,x("hx"),x("hy"),x("hz"));
+    bx(o.bracoD,x("bDx"),x("bDy"),x("bDz")); bx(o.anteD,x("aDx"),x("aDy"),0); bx(o.maoD,x("mDx"),0,x("mDz")); bx(o.bracoE,x("bEx"),-x("bEy"),-x("bEz")); bx(o.anteE,x("aEx"),-x("aEy"),0); bx(o.maoE,x("mEx"),0,-x("mEz"));
+    bx(o.coxaD,x("lDx")-ag,0,x("lDz")); bx(o.canelaD,x("cDx")+ag*2,0,0); bx(o.peD,x("pDx")-ag,0,0); bx(o.coxaE,x("lEx")-ag,0,-x("lEz")); bx(o.canelaE,x("cEx")+ag*2,0,0); bx(o.peE,x("pEx")-ag,0,0);
+    if(d.tp==="v"){ o.anteD.rotation.z=q[I.mDz]; o.anteE.rotation.z=-q[I.mEz]; bx(o.maoD,0,0,0); bx(o.maoE,0,0,0) }
+    if(d.tp==="h"){ const vv=Math.min(1,v)*1, on=Math.sin(t*3.1+id)*.05, ab=x("k1"), tr=x("tx")*.7; bx(o.capa1,.05+.24*vv+on*.6-tr*.5-ab*.2,0,0); bx(o.capa2,.05+.13*vv+Math.sin(t*3.1+id-.9)*.08*(1+vv)+ab*.35,0,Math.sin(t*2.3+id)*.03); bx(o.capa3,.04+.1*vv+Math.sin(t*3.1+id-1.8)*.12*(1+vv)+ab*.3,0,Math.sin(t*2.3+id-1)*.05);
+      if(["metal","rainha","vacuo","sombras"].includes(k)){ o.solto.rotation.y=t*(k==="sombras"?1.3:.7)*(1)+(na?s.h*s.h*2:0); o.solto.position.y=o.solto.b0.y+q[I.y]+Math.sin(t*1.7)*.04; const z=1+(na?Math.sin(Math.min(1,s.h/H.T)*PI)*.35:0); o.solto.scale.setScalar(z) } if(k==="tempo"){ o.extra.rotation.z=-t*.5-q[I.ez]; } if(k==="infernal"){ const z=1+(na?.5*(1-sua(.6,.95,s.h)):0)+bate*.12; o.extra.scale.set(1,z,1) } }
+    else if(d.tp==="q"){ bx(o.capa1,x("k1"),0,0); bx(o.capa2,0,x("k2"),0); bx(o.capa3,0,x("k2")*.8,0); bx(o.solto,x("sx"),x("sy"),x("sz")); if(k==="cavaleiro") o.solto.position.set(o.solto.b0.x,o.solto.b0.y+q[I.y],o.solto.b0.z) }
+    else { bx(o.capa1,x("k1"),0,0); bx(o.capa2,x("k2"),0,0); bx(o.capa3,x("k3"),0,0) } }
+  return { pose, jeito, HAB, nome };
+})());

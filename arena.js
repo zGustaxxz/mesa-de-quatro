@@ -20,14 +20,14 @@ function mexe(w, i, k, dt) { const J=MINI[w.g], p=w.P[i]; if(!p.vivo) return; k=
   let mx=k.x||0, mz=k.z||0; const f=hip(mx,mz); if(f>1){ mx/=f; mz/=f }
   p.cd-=dt; p.corre-=dt; p.tonto-=dt; p.imune-=dt; p.sg-=dt; if(k.a) p.sg=.13; // pulo apertado um tiquinho antes de tocar o chão ainda vale
   if(p.tonto>0||w.t<0||J.parado){ mx=mz=0 }
-  const v=(J.vel?J.vel(w,i):1)*TA.vel;
-  if(J.anda) J.anda(w,i,k,dt,mx,mz,Math.min(1,f)); else if(p.corre>0){ p.vx=Math.sin(p.a)*10.5; p.vz=Math.cos(p.a)*10.5 } else { const g=p.tonto>0?1.6:p.chao?13:5; p.vx+=(mx*v-p.vx)*Math.min(1,g*dt); p.vz+=(mz*v-p.vz)*Math.min(1,g*dt) }
-  if(!J.anda&&f>.15&&p.tonto<=0&&w.t>=0){ let d=Math.atan2(mx,mz)-p.a; d=Math.atan2(Math.sin(d),Math.cos(d)); p.a+=d*Math.min(1,16*dt) }
+  const V=vs(w), gig=V==="gigante"?1.45:1, v=(J.vel?J.vel(w,i):1)*TA.vel*(V==="turbo"?1.3:1);
+  if(J.anda) J.anda(w,i,k,dt,mx,mz,Math.min(1,f)); else if(p.corre>0){ p.vx=Math.sin(p.a)*10.5; p.vz=Math.cos(p.a)*10.5 } else { const g=(p.tonto>0?1.6:p.chao?13:5)*(V==="gelo"&&p.chao?J.gelo||.17:1); p.vx+=(mx*v-p.vx)*Math.min(1,g*dt); p.vz+=(mz*v-p.vz)*Math.min(1,g*dt) }
+  if(!J.anda&&f>.15&&p.tonto<=0&&w.t>=0){ let d=Math.atan2(mx,mz)-p.a; d=Math.atan2(Math.sin(d),Math.cos(d)); p.a+=d*Math.min(1,16*dt) } if(k.mira!==undefined&&!J.anda&&p.tonto<=0&&w.t>=0&&p.corre<=0) p.a=k.mira;
   if(w.t>=0&&p.tonto<=0){ if(p.sg>0&&p.chao&&!J.semPulo&&!(p.pj>w.t)){ p.pj=w.t+(J.cdPulo||0); p.vy=TA.pulo; p.chao=false; p.sg=0; w.ev.push(["pulo",i]) }
     if(k.b&&p.cd<=0){ if(J.modoB?J.modoB(w,i)==="joga":J.joga){ p.cd=J.joga; p.tn++; w.ev.push(["joga",i]) } else if(!J.parado){ p.corre=J.arranco||.17; p.cd=J.cd||.95; p.dn++; w.ev.push(["corre",i]) } } if(J.parado&&(k.b||k.a&&!J.a)) { p.tn++; w.ev.push(["puxa",i]) } }
-  p.vy-=TA.grav*dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.z+=p.vz*dt;
-  w.P.forEach((q,j)=>{ if(j===i||!q.vivo||J.fantasma||Math.abs(q.y-p.y)>1.1) return; const dx=p.x-q.x, dz=p.z-q.z, d=hip(dx,dz), m=(J.raio||TA.raio)*2; if(d<m){ const s=(m-d)*.5, a=d>.001?1/d:0; p.x+=(a?dx*a:.7)*s; p.z+=(a?dz*a:.7)*s } });
-  for(const o of J.obs?J.obs(w):[]){ const dx=p.x-o[0], dz=p.z-o[1], d=hip(dx,dz), m=o[2]+(J.raio||TA.raio); if(d<m){ p.x=o[0]+dx/(d||1)*m; p.z=o[1]+dz/(d||1)*m } }
+  p.vy-=TA.grav*(V==="lua"&&p.y>-.5?.42:1)*dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.z+=p.vz*dt;
+  w.P.forEach((q,j)=>{ if(j===i||!q.vivo||J.fantasma||Math.abs(q.y-p.y)>1.1) return; const dx=p.x-q.x, dz=p.z-q.z, d=hip(dx,dz), m=(J.raio||TA.raio)*2*gig; if(d<m){ const s=(m-d)*.5, a=d>.001?1/d:0; p.x+=(a?dx*a:.7)*s; p.z+=(a?dz*a:.7)*s } });
+  for(const o of J.obs?J.obs(w):[]){ const dx=p.x-o[0], dz=p.z-o[1], d=hip(dx,dz), m=o[2]+(J.raio||TA.raio)*(gig>1?1.25:1); if(d<m){ p.x=o[0]+dx/(d||1)*m; p.z=o[1]+dz/(d||1)*m } }
   if(J.cerca){ const [L,M]=J.cerca(w), x=p.x, z=p.z; p.x=limita(p.x,-L,L); p.z=limita(p.z,-M,M); if(p.v&&(x!==p.x||z!==p.z)){ p.v*=Math.max(0,1-4*dt); if(x!==p.x) p.vx*=-.3; else p.vz*=-.3 } }
   const h=J.chao?J.chao(w,p.x,p.z,p.y):0; if(p.y<=h&&p.y>h-.6&&p.vy<=0){ p.y=h; p.vy=0; p.chao=true } else p.chao=false;
   if(p.hv!==p.hc){ p.hv=p.hc; if(p.imune<=0){ p.vx=p.hx; p.vz=p.hz; p.vy=J.leve?2.5:3.6; p.chao=false; p.corre=0; p.tonto=J.tonto||.42; p.imune=J.imu||(J.leve?1.1:.25); if(p.v) p.v*=.25; w.ev.push(["baque",i]); if(J.vidas&&--p.vd<=0) cai(w,i) } }
@@ -36,9 +36,9 @@ function mexe(w, i, k, dt) { const J=MINI[w.g], p=w.P[i]; if(!p.vivo) return; k=
 const cai = (w,i) => { w.P[i].vivo=false; w.ev.push(["caiu",i]) };
 
 /* ---------- trombadas: quem decide é o dono da sala ---------- */
-function bate(w, v, x, z, f) { const q=w.P[v]; q.hc++; const d=hip(x,z)||1; q.hx=x/d*f; q.hz=z/d*f; w.ev.push(["bateu",v]) }
+function bate(w, v, x, z, f) { const q=w.P[v]; if(vs(w)==="bruta") f=Math.min(13.5,f*1.6); q.hc++; const d=hip(x,z)||1; q.hx=x/d*f; q.hz=z/d*f; w.ev.push(["bateu",v]) }
 function trombadas(w) { const J=MINI[w.g]; if(J.joga&&!J.modoB||J.parado||J.semTromba) return; w.P.forEach((p,i)=>{ if(!p.vivo) return; if((w.vd[i]||0)!==p.dn){ w.vd[i]=p.dn; w.ja[i]=[]; w.ult[i]=w.t } if(!(w.t-(w.ult[i]??-9)<(J.arranco||.17)+.07)) return; // conta pelo número da investida: funciona mesmo se o pacote do meio se perder
-  w.P.forEach((q,j)=>{ if(j===i||!q.vivo||(w.ja[i]||[]).includes(j)||Math.abs(q.y-p.y)>1) return; const dx=q.x-p.x, dz=q.z-p.z, d=hip(dx,dz); if(d<(J.alcance||1.18)&&dx*Math.sin(p.a)+dz*Math.cos(p.a)>-.15){ (w.ja[i]=w.ja[i]||[]).push(j); bate(w,j,Math.sin(p.a)*1.3+dx,Math.cos(p.a)*1.3+dz,J.forca||11); J.trombou&&J.trombou(w,i,j) } }) }) }
+  w.P.forEach((q,j)=>{ if(j===i||!q.vivo||(w.ja[i]||[]).includes(j)||Math.abs(q.y-p.y)>1) return; const dx=q.x-p.x, dz=q.z-p.z, d=hip(dx,dz); if(d<(J.alcance||1.18)*(vs(w)==="gigante"?1.4:1)&&dx*Math.sin(p.a)+dz*Math.cos(p.a)>-.15){ (w.ja[i]=w.ja[i]||[]).push(j); bate(w,j,Math.sin(p.a)*1.3+dx,Math.cos(p.a)*1.3+dz,J.forca||11); J.trombou&&J.trombou(w,i,j) } }) }) }
 
 /* ---------- os minigames ---------- */
 // tam(n): meia largura e meia profundidade que a câmera mostra | começa(w,sorte): dados do dono em w.h
@@ -106,7 +106,7 @@ vala:{ nome:"Verdade ou Vala", b:"Trombar", a:"Pular", tam:n=>[4.2+n*.12,3.6+n*.
   robo(w,i){ const p=w.P[i], r=this.rod(w), b=w.bot[i]=w.bot[i]||{}; if(b.r!==r){ b.r=r; b.c=(Math.random()<.66)===w.cfg.q[r][1]?-1:1; b.em=entre(1,5); b.x=entre(1,w.L[0]-.6); b.z=entre(-1,1)*(w.L[1]-.7) } const f=this.fase(w); if(f<b.em) return vaga2(w,i,()=>[entre(-1,1)*w.L[0]*.7,entre(-1,1)*w.L[1]*.7]); const x=b.c*b.x; return {...rumo(p,x,b.z,hip(x-p.x,b.z-p.z)<.4?0:.95),b:f>this.V-1.6&&Math.random()<.008} },
   acabou(w){ return w.t>this.T*this.total-1.2 }, pts:w=>w.h.s.slice() },
 
-batatinha:{ nome:"Batatinha Frita", b:"Arrancar", a:"", semPulo:true, tam:n=>[3.4+n*.16,7.2], dur:75, un:"", forca:9, cd:2.6, vel:()=>.42, Z0:6.3, Z1:-5.6,
+batatinha:{ nome:"Batatinha Frita", gelo:.5, b:"Arrancar", a:"", semPulo:true, tam:n=>[3.4+n*.16,7.2], dur:75, un:"", forca:9, cd:2.6, vel:()=>.42, Z0:6.3, Z1:-5.6,
   ciclos(w){ return w.cy||(w.cy=(()=>{ const r=sorte(w.sem), l=[]; let t=.4; while(t<90){ const v=1.5+r()*2.6, p=1.5+r()*1.2; l.push([t,t+v,t+v+p]); t+=v+p } return l })()) }, // [verde, vermelho, fim]
   luz(w){ const c=this.ciclos(w).find(c=>w.t<c[2])||[0,0,1e9]; return w.t<c[0]?0:w.t<c[1]?1:-(w.t-c[1]) }, // 1 pode andar; negativo: há quanto tempo está parado
   comeca(w){ const l=w.L[0]; nasceEm(w,Array.from({length:w.n},(_,i)=>[(i-(w.n-1)/2)*Math.min(1.1,2*l/w.n),this.Z0])); w.P.forEach(p=>p.a=Math.PI); w.h={f:[]} }, cerca:w=>[w.L[0],7],
@@ -151,7 +151,7 @@ cabo:{ nome:"Cabo de Guerra", b:"PUXA", a:"", parado:true, tam:n=>[1.8+Math.ceil
 };
 
 /* ---------- partida ---------- */
-function novaArena(g, n, cfg) { const J=MINI[g], w={g,n,cfg,sem:cfg.sem,t:-TA.contagem,P:[],h:{},m:Array(n).fill(0),ev:[],bot:{},vd:[],ja:[],ult:[],fim:0}; w.L=J.tam(n); J.comeca(w); return w }
+function novaArena(g, n, cfg) { const J=MINI[g], w={g,n,cfg,sem:cfg.sem,t:-(J.contagem||TA.contagem),P:[],h:{},m:Array(n).fill(0),ev:[],bot:{},vd:[],ja:[],ult:[],fim:0}; w.L=J.tam(n); J.comeca(w); return w }
 // k(i): controle de cada boneco que este aparelho comanda; dono: também roda as regras
 function passoArena(w, meus, k, dt, dono) { const J=MINI[w.g]; w.t+=dt; if(w.fim) return; for(const i of meus) mexe(w,i,k(i),dt); if(J.sempre) J.sempre(w,dt); if(!dono) return; if(w.t>=0){ trombadas(w); J.regra&&J.regra(w,dt) }
   w.P.forEach((p,i)=>{ if(!p.vivo&&!w.m[i]) w.m[i]=Math.max(.01,w.t) }); if(w.t>=0&&(J.acabou(w)||w.t>J.dur)){ w.fim=w.t; w.pts=J.pts(w); w.ev.push(["fim",-1]) } }
@@ -180,7 +180,7 @@ tomate:["#A61B14","#fff","Guerra de bola de neve",["Corra pela feira e jogue tom
 cabo:["#221C1A","#fff","Cabo de guerra",["Dois times, uma corda.","Aperte o botão o mais rápido que conseguir.","O time que arrastar o outro até a marca vence.","Conta a média do time, então ninguém pode descansar."]],
 };
 const ARENAS = [];
-function cataloga() { for (const g in MINI) { if(G[g]) continue; ARENAS.push(g); const [cor,tinta,ref,regra]=FICHA[g], cat=MINI[g].cat||(["golzinho","cabo"].includes(g)?"esporte":"arena"); G[g]={nome:MINI[g].nome,cor,tinta,ref,regra,n:[2,10],min:2,cat,tipo:({arena:"Arena",esporte:"Esporte",kart:"Kart"})[cat]+(MINI[g].times?", dois times":""),arena:true,un:MINI[g].un,un1:MINI[g].un1,
+function cataloga() { for (const g in MINI) { if(G[g]) continue; ARENAS.push(g); const [cor,tinta,ref,regra]=FICHA[g], cat=MINI[g].cat||(["golzinho","cabo"].includes(g)?"esporte":"arena"); G[g]={nome:MINI[g].nome,cor,tinta,ref,regra,n:[2,10],min:2,cat,tipo:({arena:"Arena",esporte:"Esporte",kart:"Kart",cartas:"Cartas"})[cat]+(MINI[g].times?", dois times":""),arena:true,un:MINI[g].un,un1:MINI[g].un1,
   start(draw){ const s={pts:zero(),sem:R(1e9)}; if(g==="vala") s.q=draw("vfs",VFS,8); phase(s,"arena"); return s }, pend:()=>[], priv:()=>false, act(){}, next(){}, bot:()=>({}) } } }
 cataloga();
 if (typeof module !== "undefined") Object.assign(module.exports,{MINI,ARENAS,novaArena,passoArena,roboArena,TA,empacota,aplicaPacote,persegue});
