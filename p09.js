@@ -1,8 +1,9 @@
-// Abas dos jogos para dois: Protocolo 09 e Ala 13. Cada um mora na sua pasta, numa página própria; daqui saem os dois, já na mesma partida.
+// Abas dos jogos para dois: Protocolo 09, Ala 13 e A Casa que Responde. Cada um mora na sua pasta, numa página própria; daqui saem os dois, já na mesma partida.
 // Quem toca em jogar comanda a partida (é dele a lanterna escolhida e o que estava salvo). O outro segue sozinho.
 const DUPLAS = {
   p09:{dir:"protocolo09/",nome:"Protocolo 09",sub:"A Casa das Memórias",d:"Uma casa, duas lanternas. Cada um vê metade da resposta, e só conversando vocês saem.",f:"2 pessoas, uns 40 min",fins:5,abre:"Abrindo a casa...",eco:"o Eco",rot:"Sua lanterna",mem:"m7:luz",luz:{A:["Âmbar","Vê o que foi amado"],B:["Azul","Vê o que foi perdido"]}},
-  a13:{dir:"ala13/",nome:"Ala 13",sub:"Sanatório Santa Aurélia",d:"Terror. Um leva a lanterna, o outro leva a câmera. Ela só anda quando ninguém está olhando.",f:"2 pessoas, uns 45 min, fones de ouvido",fins:4,abre:"Abrindo o sanatório...",eco:"o Outro",rot:"O que você leva",mem:"m8:luz",luz:{A:["Lanterna","Ilumina e lê o que desbotou"],B:["Câmera","Vê no escuro, e vê o que não está lá"]}} };
+  a13:{dir:"ala13/",nome:"Ala 13",sub:"Sanatório Santa Aurélia",d:"Terror. Um leva a lanterna, o outro leva a câmera. Ela só anda quando ninguém está olhando.",f:"2 pessoas, uns 45 min, fones de ouvido",fins:4,abre:"Abrindo o sanatório...",eco:"o Outro",rot:"O que você leva",mem:"m8:luz",luz:{A:["Lanterna","Ilumina e lê o que desbotou"],B:["Câmera","Vê no escuro, e vê o que não está lá"]}},
+  cqr:{dir:"casa/",nome:"A Casa que Responde",sub:"Santa Bruma, 2026",d:"Terror psicológico. Dois irmãos voltam a uma casa que aprende a falar com a voz deles.",f:"2 pessoas, umas 2 horas, fones de ouvido",fins:3,abre:"Abrindo a porta...",rot:"Quem você é",mem:"m9:papel",luz:{A:["Helena","Vê a casa como ela é hoje"],B:["Tomás","Vê o que a casa lembra"]}} };
 const P09 = (() => {
   const luz = {}; for(const j in DUPLAS) luz[j]=pega(loc,DUPLAS[j].mem)==="B"?"B":"A"; const J9 = j => DUPLAS[j]?j:"p09", meuNome = () => { const x=visita()?S.seats.find(x=>x.pid===eu.pid):S.seats.find(x=>x.kind!=="bot"&&x.kind!=="net"); return x?x.name:"" };
   let conta = false, fora = false, indo = "";
@@ -22,14 +23,14 @@ const P09 = (() => {
     const cont=v&&(v.solo?so:true), b=[];
     if(dupla){ if(v&&!v.solo) b.push(`<button class="pri gigante" data-h="p9:${j}.c">Continuar com ${outro.name}<small>${minutos(v)}</small></button>`,`<button data-h="p9:${j}">Começar do zero</button>`); else b.push(`<button class="pri gigante" data-h="p9:${j}">Jogar com ${outro.name}</button>`) }
     else if(!aviso) b.push(`<button class="pri gigante" data-h="sala">Jogar em dupla<small>cria a sala e chama um amigo</small></button>`,`<button data-h="digita">Tenho um código</button>`);
-    if(so&&!aviso) b.push(cont&&v.solo?`<button data-h="p9-eco:${j}.c">Continuar com ${D.eco}</button>`:`<button data-h="p9-eco:${j}">Jogar só, com ${D.eco}</button>`);
+    if(D.eco&&so&&!aviso) b.push(cont&&v.solo?`<button data-h="p9-eco:${j}.c">Continuar com ${D.eco}</button>`:`<button data-h="p9-eco:${j}">Jogar só, com ${D.eco}</button>`);
     return `<section class="p9 ${j}">${troca()}<div class="p9-t"><h1>${D.nome}</h1><p class="p9-s">${D.sub}</p><p>${D.d}</p><p class="p9-f">${D.f}, ${fins?`${fins} de ${D.fins} finais encontrados`:`${D.fins} finais`}</p></div>
     <div class="p9-a">${aviso?`<div class="aviso">${!visita()&&S.aberta?`<p><b>Sala ${S.code.toUpperCase()} aberta.</b> ${n<2?"Esperando a outra pessoa entrar.":n===2?`${outro.name} está aqui.`:`São ${n} pessoas, e este é só para duas.`}</p><button ${n<2?'class="pri"':""} data-h="sala">${n<2?"Mandar o convite":"Ver a sala"}</button>`:online()}</div>`:""}${visita()&&n>2?`<p class="p9-n">Este é só para dois, e vocês são ${n}.</p>`:""}
     ${b.length?`<div class="p9-l" role="group" aria-label="${D.rot}">${["A","B"].map(k=>`<button class="l${k}" data-h="p9-luz:${j}.${k}" aria-pressed="${luz[j]===k}"><b>${D.luz[k][0]}</b>${D.luz[k][1]}</button>`).join("")}</div><div class="p9-b">${b.join("")}</div>`:""}</div></section>` }
 
   Object.assign(HCX,{
     p9(a){ if(indo) return; const [j,c]=String(a).split("."); conta=c==="c"; if(visita()){ pede({t:"_p9",j}); toast("Chamando...") } else chama(eu.pid,j) },
-    "p9-eco"(a){ const [j,c]=String(a).split("."); vai(J9(j),c==="c"?"#continuar":"#eco-"+luz[J9(j)]) },
+    "p9-eco"(a){ const [j,c]=String(a).split("."); if(!DUPLAS[J9(j)].eco) return; vai(J9(j),c==="c"?"#continuar":"#eco-"+luz[J9(j)]) },
     "p9-luz"(a){ const [j,k]=String(a).split("."); luz[J9(j)]=k==="B"?"B":"A"; guarda(loc,DUPLAS[J9(j)].mem,luz[J9(j)]); toca(k==="A"?392:523); render() } });
   addEventListener("pageshow",e=>{ if(e.persisted) location.reload() }); // voltou do jogo pelo botão do navegador: a sala precisa religar
   return { html, chama, segue, cena };

@@ -8,7 +8,7 @@ const NOMES = ["Você","Neide","Juarez","Capitu","Dirceu","Ivone","Tião","Marle
 const novoBot = i => { const n=S?S.seats.map(x=>x.name):[]; return {kind:"bot",name:[NOMES[i],...NOMES.slice(1)].find(x=>!n.includes(x))||NOMES[i],av:i%7} };
 const nova = () => ({seats:[0,1,2,3].map(i=>({kind:i?"bot":"local",name:NOMES[i],av:i})), g:null, s:null, night:[0,0,0,0], mod:null, jogos:0, used:{}, rev:1, ack:{}, code:"", aberta:false});
 let eu = pega(ses,"m4:eu") || {pid:Math.random().toString(36).slice(2,10), n:Date.now()};
-aba = ["coroa","p09","a13"].includes(pega(ses,"m6:aba"))?pega(ses,"m6:aba"):"mesa"; // aba aberta: a mesa de jogos, o salão de Coroa e Caos ou o Protocolo 09
+aba = ["coroa","p09","a13","cqr"].includes(pega(ses,"m6:aba"))?pega(ses,"m6:aba"):"mesa"; // aba aberta: a mesa de jogos, o salão de Coroa e Caos ou o Protocolo 09
 let perfil = pega(loc,"m4:perfil") || {name:"",av:0};
 let S = pega(ses,"m5:S"), J_ = pega(ses,"m5:J"); // J_ = mesa de outra pessoa onde estou sentado
 const antiga = !S && !J_ ? pega(loc,"m5:S") : null;
@@ -27,6 +27,9 @@ const gente = () => ALL.filter(i => S.seats[i].kind!=="bot").length;
 
 const svgI = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICO = {mais:svgI('<path d="M12 5v14M5 12h14"/>'),menos:svgI('<path d="M5 12h14"/>'),esq:svgI('<path d="M15 4l-8 8 8 8"/>'),dir:svgI('<path d="M9 4l8 8-8 8"/>'),som:svgI('<path d="M4 9v6h4l5 4V5L8 9Z"/><path d="M17 9c1.500 2 1.500 4 0 6"/>'),mudo:svgI('<path d="M4 9v6h4l5 4V5L8 9Z"/><path d="M17 9l5 6M22 9l-5 6"/>')};
+const ICO_TELA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>', ICO_VOLTA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+function pintaTela() { const b=$("#tela"), m=Cheia.modo(); b.hidden=!m||m==="app"; b.innerHTML=Cheia.ativa()?ICO_VOLTA:ICO_TELA; b.setAttribute("aria-label",Cheia.rotulo()) }
+document.addEventListener("fullscreenchange",pintaTela);
 function pintaSom() { const b=$("#som"); b.innerHTML=som?ICO.som:ICO.mudo; b.setAttribute("aria-label",som?"Desligar som":"Ligar som") }
 function toast(t) { const e=$("#toast"); e.textContent=t; try{ e.popover="manual"; if(e.matches(":popover-open")) e.hidePopover(); e.showPopover() }catch{} e.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.remove("on"),2800) }
 let ac=null; function toca(...ns) { if(!som||!ac) return; ns.forEach((f,i)=>{ const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+i*.09; o.type="triangle"; o.frequency.value=f; g.gain.setValueAtTime(.12,t); g.gain.exponentialRampToValueAtTime(.001,t+.16); o.connect(g).connect(ac.destination); o.start(t); o.stop(t+.17) }) }
@@ -141,7 +144,7 @@ const cartaoMod = m => { const ok=ALL.length>=m.n[0]&&ALL.length<=m.n[1]; return
 const prateleira = (h,l) => `<div class="cab"><h2>${h}</h2></div><div class="caixas">${l.map(g=>`<div class="item ${ALL.length<G[g].n[0]||ALL.length>G[g].n[1]?"outra":""}">${capa(g,"button",`data-h="caixa:${g}"`)}<p><b>${G[g].tipo}</b><span>${faixa(G[g].n)} pessoas, ${G[g].min} min</span></p></div>`).join("")}</div>`;
 function tampoHtml(ord, semAviso) { return `<section class="tampo" id="estante">${semAviso?"":`<div class="faixa">${!tem3d&&antiga&&antiga.s&&!antiga.s.over&&!visita()&&!S.jogos?`<div class="aviso"><p><b>Tem uma partida de ${G[antiga.g].nome} pela metade.</b></p><button class="pri" data-h="retoma">Retomar</button></div>`:""}<div class="aviso">${online()}</div></div>`}
   <div class="estante"><div class="cab"><h2>Módulos prontos</h2><button data-h="sorteio">Sortear um jogo</button></div><ul class="modulos">${MODULOS.slice().sort((a,b)=>(ALL.length>=b.n[0]&&ALL.length<=b.n[1])-(ALL.length>=a.n[0]&&ALL.length<=a.n[1])).map(cartaoMod).join("")}</ul>
-  <button class="cx-chama" data-h="aba:coroa">${figura("infernal")}${figura("rainha")}${figura("trovao")}<span><b>Coroa e Caos</b>Cartas em tempo real: 1 contra 1, 2 contra 2 e dez chefes</span></button><button class="cx-chama p9-chama" data-h="aba:p09"><span><b>Protocolo 09</b>Escape room em 3D para duas pessoas, com cinco finais</span></button><button class="cx-chama p9-chama a13-chama" data-h="aba:a13"><span><b>Ala 13</b>Terror em 3D para duas pessoas. De fones, no escuro</span></button>${prateleira("Kart",ORDEM.filter(g=>catDe(g)==="kart"))}${prateleira("Esporte",ORDEM.filter(g=>catDe(g)==="esporte"))}${prateleira("Arena, pura bagunça",ORDEM.filter(g=>catDe(g)==="arena"))}${prateleira("Jogos de mesa",ORDEM.filter(g=>catDe(g)==="mesa"))}</div>
+  <button class="cx-chama" data-h="aba:coroa">${figura("infernal")}${figura("rainha")}${figura("trovao")}<span><b>Coroa e Caos</b>Cartas em tempo real: 1 contra 1, 2 contra 2 e dez chefes</span></button><button class="cx-chama p9-chama" data-h="aba:p09"><span><b>Protocolo 09</b>Escape room em 3D para duas pessoas, com cinco finais</span></button><button class="cx-chama p9-chama a13-chama" data-h="aba:a13"><span><b>Ala 13</b>Terror em 3D para duas pessoas. De fones, no escuro</span></button><button class="cx-chama p9-chama cqr-chama" data-h="aba:cqr"><span><b>A Casa que Responde</b>Terror psicológico para dois, em seis capítulos</span></button>${prateleira("Kart",ORDEM.filter(g=>catDe(g)==="kart"))}${prateleira("Esporte",ORDEM.filter(g=>catDe(g)==="esporte"))}${prateleira("Arena, pura bagunça",ORDEM.filter(g=>catDe(g)==="arena"))}${prateleira("Jogos de mesa",ORDEM.filter(g=>catDe(g)==="mesa"))}</div>
   ${S.jogos?`<div class="noite"><div class="cab"><h2>Placar da noite</h2>${visita()?"":'<button data-h="zera">Zerar</button>'}</div><ol>${ord.map(i=>`<li>${selo(i)}<span class="barra"><i style="width:${S.night[i]/Math.max(1,S.night[ord[0]])*100}%;background:${CORES[i]}"></i></span><b>${S.night[i]}</b></li>`).join("")}</ol></div>`:""}</section>` }
 function fimHtml() { if(S.g==="coroa") return fimCoroa(); const p=S.s.pts, J=G[S.g], ord=(S.s.du||ALL).slice().sort((a,b)=>p[b]-p[a]), v=(S.s.du||ALL).filter(i=>p[i]===p[ord[0]]), mo=J.mostra||(x=>x);
   const md=modAtual(), ult=md&&S.mod.i===md.l.length-1, mp=S.mod?S.mod.pts:[], cam=ult?ALL.filter(i=>mp[i]===Math.max(...mp)):[], unid=x=>J.arena&&!J.un?(x?`passou ${x}`:""):`${mo(x)} ${mo(x)===1?(J.un1||"ponto"):(J.un||"pontos")}`;
@@ -201,6 +204,7 @@ const H = { ...HCX,
   auto(i){ S.seats[i].auto=true; mudou() }, zera(){ S.night=zero(); S.jogos=0; mudou() },
   retoma(){ usa({...antiga,aberta:false,p9:null}); S.seats=S.seats.map(x=>x.kind==="net"?{...x,off:true}:x); mudou() },
   revela(){ const s=S.s; visto=foco+"|"+(s.ph==="vez"||s.ph==="lance"?s.k:s.ph+(s.r??s.n??s.h??"")+(s.step??"")); render() },
+  tela(){ Cheia.alterna() },
   som(){ som=!som; guarda(loc,"m4:som",som); pintaSom(); toca(660) },
 };
 
@@ -233,7 +237,7 @@ for(const ev of ["pointerup","pointercancel"]) document.addEventListener(ev,()=>
 document.addEventListener("keydown",e=>{ const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]; if(["arena","p09"].includes(document.body.dataset.modo)) return; if(!S.s&&(tem3d||aba==="coroa")&&v&&v[0]&&!dlg().open&&!e.target.closest("input")) return aba==="coroa"?H["cx-anda"](v[0]):H.passa(v[0]); if(!v||!S.s||S.g!=="quarteirao"||L.p===undefined||dlg().open) return; e.preventDefault(); L.cx=Math.max(0,Math.min(13,(L.cx??6)+v[0])); L.cy=Math.max(0,Math.min(13,(L.cy??6)+v[1])); render() });
 
 guarda(ses,"m4:eu",eu);
-pintaSom();
+pintaSom(); pintaTela();
 document.body.classList.toggle("tres",tem3d);
 render(); robos(); liga();
 function plano(){ if(!tem3d) return; tem3d=false; document.body.classList.remove("tres","pronto"); $("#tags").innerHTML=""; ultTags=ultimo=""; render() }

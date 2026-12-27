@@ -1,0 +1,16 @@
+// Conversa por voz, só se a pessoa ligar. O áudio vai direto de um aparelho ao outro: nada é gravado nem guardado.
+export class Voz {
+  constructor(ses, cfg) { this.ses = ses; this.cfg = cfg; this.on = false; this.fala = false; this.ouve = false; this.ptt = false; ses.on.sinal = d => this.sinal(d).catch(e => console.warn('voz', e)); }
+  get falando() { return this.on && this.fala; }
+  pc() { if (this.p) return this.p; const p = this.p = new RTCPeerConnection({ iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] }); p.ontrack = e => { const a = this.a ||= new Audio(); a.srcObject = e.streams[0] || new MediaStream([e.track]); a.volume = this.cfg.vozp; a.play().catch(() => {}); this.mede(a.srcObject, 'ouve'); }; p.onconnectionstatechange = () => { if (p.connectionState === 'failed') this.reinicia(); }; p.onnegotiationneeded = () => this.oferta(); if (this.s) for (const t of this.s.getTracks()) p.addTrack(t, this.s); return p; }
+  async junta(p) { if (p.iceGatheringState === 'complete') return; await new Promise(r => { p.addEventListener('icegatheringstatechange', () => p.iceGatheringState === 'complete' && r()); setTimeout(r, 1800); }); }
+  async oferta() { const p = this.pc(); this.fz = true; try { await p.setLocalDescription(); await this.junta(p); this.ses.signal({ t: p.localDescription.type, s: p.localDescription.sdp }); } finally { this.fz = false; } }
+  async sinal(d) { if (!d || typeof d.s !== 'string' || typeof RTCPeerConnection !== 'function') return; const p = this.pc(), ch = d.t === 'offer' && (this.fz || p.signalingState !== 'stable'); if (ch && this.ses.host) return; await p.setRemoteDescription({ type: d.t, sdp: d.s }); if (d.t === 'offer') { await p.setLocalDescription(); await this.junta(p); this.ses.signal({ t: p.localDescription.type, s: p.localDescription.sdp }); } }
+  async liga() { if (this.on) return true; const s = this.s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); this.on = true; const p = this.pc(); for (const t of s.getTracks()) if (!p.getSenders().some(q => q.track === t)) p.addTrack(t, s); this.mede(s, 'fala'); this.mic(); return true; }
+  desliga() { this.on = false; this.fala = false; for (const t of this.s?.getTracks() || []) t.stop(); this.s = null; if (this.p) for (const q of this.p.getSenders()) try { this.p.removeTrack(q); } catch {} }
+  mic() { const ab = !this.cfg.ptt || this.ptt || document.body.classList.contains('touch'); for (const t of this.s?.getAudioTracks() || []) t.enabled = ab; }
+  vol(v) { if (this.a) this.a.volume = v; }
+  mede(s, k) { try { const X = globalThis.AudioContext || globalThis.webkitAudioContext, c = this.cx ||= new X(), n = c.createAnalyser(); n.fftSize = 512; c.createMediaStreamSource(s).connect(n); const b = new Uint8Array(512), id = setInterval(() => { if (this.morto) return clearInterval(id); n.getByteTimeDomainData(b); let m = 0; for (const v of b) m = Math.max(m, Math.abs(v - 128)); this[k] = m > 9; }, 120); } catch {} }
+  reinicia() { try { this.p.close(); } catch {} this.p = null; if (this.on) this.pc(); }
+  fim() { this.morto = true; this.desliga(); try { this.p?.close(); } catch {} this.cx?.close?.().catch(() => {}); }
+}

@@ -1,1 +1,1 @@
-{"name":"Mesa Cheia","short_name":"Mesa Cheia","start_url":".","display":"standalone","background_color":"#D7261E","theme_color":"#D7261E","icons":[{"src":"icone.png","sizes":"512x512","type":"image/png"}]}
+{"name":"Mesa Cheia","short_name":"Mesa Cheia","start_url":".","display":"fullscreen","background_color":"#D7261E","theme_color":"#D7261E","icons":[{"src":"icone.png","sizes":"512x512","type":"image/png"}],"display_override":["fullscreen","standalone"]}
