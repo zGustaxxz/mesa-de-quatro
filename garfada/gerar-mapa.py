@@ -1,14 +1,15 @@
 """Gera garfada/mapa/*.json a partir de recortes do Overture Maps.
 
-Uso: python3 gerar-mapa.py <pasta com place/segment/water/land_use .parquet> <pasta de saída>
+Uso: python3 gerar-mapa.py <pasta com place/segment/water/land_use .parquet> <pasta de saída> [cidade ...]
 Lugares: Overture (Meta, Foursquare, Microsoft). Ruas, água e parques: OpenStreetMap via Overture.
 """
-import sys, json, re, unicodedata, math, multiprocessing as mp
+import sys, json, re, unicodedata, multiprocessing as mp
+from collections import Counter
 import duckdb, shapely, shapely.ops as ops
 from shapely import wkb
 
 CIDADES = {
- 'porto-alegre':(-51.31,-30.24,-51.03,-29.92),'sao-paulo':(-46.80,-23.70,-46.50,-23.46),'rio-de-janeiro':(-43.47,-23.04,-43.09,-22.80),
+ 'porto-alegre':(-51.38,-30.24,-50.93,-29.62),'sao-paulo':(-46.80,-23.70,-46.50,-23.46),'rio-de-janeiro':(-43.47,-23.04,-43.09,-22.80),
  'curitiba':(-49.36,-25.53,-49.18,-25.35),'florianopolis':(-48.65,-27.72,-48.38,-27.40),'belo-horizonte':(-44.04,-20.02,-43.86,-19.80),
  'brasilia':(-48.10,-15.88,-47.79,-15.70),'salvador':(-38.54,-13.02,-38.32,-12.86),'recife':(-34.97,-8.17,-34.83,-7.97),
  'fortaleza':(-38.60,-3.83,-38.42,-3.69),'serra-gaucha':(-51.25,-29.42,-50.80,-29.12)}
@@ -25,6 +26,8 @@ def tipo(p):
     return len(TIPOS)  # prato feito
 
 def norm(s): return re.sub(r'[^a-z0-9]','',unicodedata.normalize('NFD',s.lower()).encode('ascii','ignore').decode())
+
+def pal(s): return re.findall(r'[a-z0-9]+',unicodedata.normalize('NFD',s.lower()).encode('ascii','ignore').decode())
 
 def linha(coords):
     """polyline do Google, precisão 5: texto curto que o navegador decodifica rápido"""
@@ -45,17 +48,42 @@ def cidade(a):
     c=duckdb.connect(); c.execute('set threads=1')
     dentro=f"bbox.xmax>={w} and bbox.xmin<={e} and bbox.ymax>={s} and bbox.ymin<={n}"
     cx=shapely.box(w,s,e,n)
-    # lugares
-    L=[]; vistos={}
-    for g,nome,end,loc,p,q in c.sql(f"""select geometry,names.primary,addresses[1].freeform,addresses[1].locality,taxonomy.primary,confidence
-        from '{src}/place.parquet' where {dentro} and taxonomy.hierarchy[1]='food_and_drink' and confidence>=.45
-        and names.primary is not null and coalesce(operating_status,'open')<>'permanently_closed' order by confidence desc""").fetchall():
-        pt=wkb.loads(bytes(g)); x,y=round(pt.x,5),round(pt.y,5); nome=re.sub(r'\s+',' ',nome).strip()[:70]; m=norm(nome)
-        if len(m)<2 or not(w<=x<=e and s<=y<=n): continue
-        if any(abs(x-a)<.0008 and abs(y-b)<.0008 for a,b in vistos.get(m,())): continue
-        vistos.setdefault(m,[]).append((x,y))
-        end=re.sub(r'\s+',' ',end or '').strip(' ,-')[:80]
-        L.append([nome,round(y*1e5),round(x*1e5),tipo(p),end+(f", {loc}" if loc and norm(loc) not in norm(end) else '')])
+    # lugares, do mais confiável para o menos; a ordem do arquivo desempata a busca
+    brutos=[]
+    for g,nome,end,loc,p in c.sql(f"""select geometry,names.primary,addresses[1].freeform,addresses[1].locality,taxonomy.primary
+        from '{src}/place.parquet' where {dentro} and names.primary is not null and coalesce(operating_status,'open')<>'permanently_closed' and taxonomy.primary<>'internet_cafe'
+        and ((taxonomy.hierarchy[1]='food_and_drink' and confidence>=.45) or (confidence>=.6 and basic_category in ('food_service','food_and_beverage_store','event_or_party_service','convenience_store','hotel','lodging')
+          and regexp_matches(lower(names.primary),'\\b(restaurante|pizzaria|lancheria|churrascaria|galeteria|hamburgueria|xis)\\b') and not regexp_matches(lower(names.primary),'equipamento|empresaria|para restaurante')))
+        order by confidence desc""").fetchall():
+        pt=wkb.loads(bytes(g)); x,y=round(pt.x,5),round(pt.y,5); nome=re.sub(r'\s+',' ',nome).strip()[:70]
+        if len(norm(nome))>1 and w<=x<=e and s<=y<=n: brutos.append([nome,x,y,p,re.sub(r'\s+',' ',end or '').strip(' ,-')[:80],re.sub(r'[ ,-]+(rs|sp|rj|pr|sc|mg|df|ba|pe|ce)$','',(loc or '').strip(),flags=re.I)])
+    # cidade: grafia mais comum; quem veio sem cidade (ou com bairro) herda a dos vizinhos
+    graf={}
+    for b in brutos: graf.setdefault(norm(b[5]),Counter())[b[5]]+=1
+    boa={k:v.most_common(1)[0][0] for k,v in graf.items() if k and k!='brasil' and sum(v.values())>=max(12,len(brutos)//2000)}
+    grade={}
+    for b in brutos:
+        b[5]=boa.get(norm(b[5]),'')
+        if b[5]: grade.setdefault((int(b[1]*50),int(b[2]*50)),[]).append(b)
+    for b in brutos:
+        if b[5]: continue
+        gx,gy=int(b[1]*50),int(b[2]*50); viz=[v for i in(-1,0,1) for j in(-1,0,1) for v in grade.get((gx+i,gy+j),())]
+        viz.sort(key=lambda v:(v[1]-b[1])**2+(v[2]-b[2])**2)
+        if viz: b[5]=Counter(v[5] for v in viz[:9]).most_common(1)[0][0]
+    # duplicados: mesmo nome até 80 m, ou mesmo miolo do nome até 60 m ("Quiero Café" e "Quiero Café Canoas")
+    comuns=set('restaurante bar pizzaria lancheria lanches cafe cafeteria churrascaria padaria confeitaria hamburgueria sorveteria e de do da dos das o a the grill pub delivery ltda me loja unidade shopping'.split())
+    cid={t for v in boa.values() for t in pal(v)}
+    L=[]; perto={}
+    for nome,x,y,p,end,loc in brutos:
+        m=norm(nome); nu={t for t in pal(nome) if t not in comuns and t not in cid}; gx,gy=int(x*1000),int(y*1000); igual=False
+        for i in(-1,0,1):
+            for j in(-1,0,1):
+                for a,b_,m2,nu2 in perto.get((gx+i,gy+j),()):
+                    dx,dy=abs(a-x),abs(b_-y)
+                    if (m==m2 and dx<.0008 and dy<.0008) or (dx<.0006 and dy<.0006 and nu and nu2 and (nu<=nu2 or nu2<=nu) and max(map(len,nu&nu2))>3): igual=True
+        if igual: continue
+        perto.setdefault((gx,gy),[]).append((x,y,m,nu))
+        L.append([nome,round(y*1e5),round(x*1e5),tipo(p),end+((', ' if end else '')+loc if loc and pal(end)[-len(pal(loc)):]!=pal(loc) else '')])
     # ruas
     G={}
     for g,nome,cl in c.sql(f"select geometry,names.primary,class from '{src}/segment.parquet' where {dentro} and subtype='road'").fetchall():
@@ -85,4 +113,4 @@ def cidade(a):
 if __name__=='__main__':
     src,dst=sys.argv[1:3]
     with mp.Pool(4) as p:
-        for r in p.imap_unordered(cidade,[(src,dst,k,v) for k,v in CIDADES.items()]): print(*r,flush=True)
+        for r in p.imap_unordered(cidade,[(src,dst,k,v) for k,v in CIDADES.items() if not sys.argv[3:] or k in sys.argv[3:]]): print(*r,flush=True)

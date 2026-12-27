@@ -5,7 +5,7 @@ let modoEntrada = 'criar', nomeNovo = '';
 const guarda = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 function telaEntrada(aviso = '') {
   const criar = modoEntrada === 'criar', mail = $('#x-email')?.value || '';
-  $('#v-diario').innerHTML = `<div class="toalha"><div class="posta"><div class="mesa">${GARFO}${prato(17)}${FACA}</div><div class="comanda"><h2>${criar ? 'Puxe uma cadeira' : 'Bom te ver de volta'}</h2><p>${guarda('garfada-convite') ? 'Um amigo chamou você. ' : ''}Avalie os restaurantes que você visita e veja as notas dos amigos.</p>
+  $('#v-diario').innerHTML = `<div class="toalha"><div class="posta"><div class="mesa">${GARFO}${prato(17)}${FACA}</div><div class="comanda"><h2>${criar ? 'Puxe uma cadeira' : 'Bom te ver de volta'}</h2><p>${guarda('garfada-convite') ? 'Um amigo chamou você. ' : /^#u\//.test(location.hash) ? 'Entre para ver o perfil que mandaram para você. ' : ''}Avalie os restaurantes que você visita e veja as notas dos amigos.</p>
     <button class="forte" data-faz="google">Entrar com Google</button>
     <form id="entrada">${criar ? '<label class="campo">Seu nome<input id="x-nome" autocomplete="name" maxlength="60" required></label>' : ''}<label class="campo">E-mail<input id="x-email" type="email" autocomplete="email" required value="${h(mail)}"></label><label class="campo">Senha<input id="x-senha" type="password" autocomplete="${criar ? 'new-password' : 'current-password'}" minlength="6" required></label>
     <p class="erro" role="alert">${h(aviso)}</p><button id="x-vai">${criar ? 'Criar conta' : 'Entrar'}</button></form>
@@ -27,7 +27,7 @@ async function portaria() {
   Nuvem.pedirEntrada = () => { if (!$('#entrada')) telaEntrada(); };
   const u = await Nuvem.entrou(); $('#v-diario').innerHTML = '<p class="vazio">Abrindo seu diário…</p>';
   try { await Nuvem.preparar(u, nomeNovo); } catch { $('#v-diario').innerHTML = '<p class="vazio">Não consegui abrir sua conta. Confira a conexão e recarregue a página.</p>'; return false; }
-  document.body.classList.remove('fora'); $('#eu').innerHTML = rosto(Nuvem.eu); Nuvem.ouvirAmigos(() => { feed.em = 0; bolinha(); if (aba === 'amigos') telaAmigos(); }); atenderConvite(); return true;
+  document.body.classList.remove('fora'); $('#eu').innerHTML = rosto(Nuvem.eu); Nuvem.ouvirAmigos(() => { feed.em = 0; visto.em = 0; bolinha(); if (aba === 'amigos') telaAmigos(); else if (aba === 'perfil') telaPerfil(); }); atenderConvite(); return true;
 }
 async function atenderConvite() {
   const c = guarda('garfada-convite'); if (!c) return; guarda('garfada-convite', null); if (c === Nuvem.eu) return;
@@ -40,10 +40,19 @@ const pedidosAmizade = () => [...Nuvem.amizades].filter(([, a]) => !a.aceita && 
 const bolinha = () => $('nav a[href="#amigos"]').classList.toggle('novidade', pedidosAmizade().length > 0);
 
 let feed = Object.assign([], { em: 0 }), vistas = [];
-const cartaoVisita = (v, quem) => { const k = vistas.push(v) - 1, l = v.l || {}; return `<article class="visita amiga">${quem ? `<button class="quem" data-amigo="${h(v.uid)}">${rosto(v.uid)}<strong>${h(pessoa(v.uid).nome)}</strong></button>` : ''}
-  <div class="ficha">${prato(l.tipo, v.geral, v.fotos?.[0])}<div><h3>${h(l.nome)}</h3><div class="linha-nota"><b class="nota">${fmt(v.geral)}</b><span class="mudo">${h(dataLonga(v.data))}</span></div></div></div>
-  ${v.prato ? `<p><strong>Pediu:</strong> ${h(v.prato)}</p>` : ''}${v.texto ? `<p class="texto-livre">${h(v.texto)}</p>` : ''}${barras(v.notas || {})}${v.fotos?.length > 1 ? `<div class="album">${v.fotos.map(f => imgFoto(f)).join('')}</div>` : ''}
-  <div class="acoes"><button data-quero="${k}">Quero ir</button><button data-fui="${k}">Também fui</button><a class="botao" target="_blank" rel="noopener" href="${h(linkMaps(l))}">Google Maps</a></div></article>`; };
+const notinhas = n => { const c = CATS.filter(([k]) => n[k] != null); return c.length ? `<ul class="notinhas">${c.map(([k, t]) => `<li>${t} <b>${fmt(n[k])}</b></li>`).join('')}</ul>` : ''; };
+// serve para uma visita de amigo ou só para um lugar que ele quer conhecer
+const cartaoVisita = (v, quem) => { const k = vistas.push(v) - 1, l = v.l || {}, dia = v.data != null ? `<small class="mudo">${h(dataLonga(v.data))}</small>` : ''; return `<article class="visita amiga">${quem ? `<button class="quem" data-amigo="${h(v.uid)}">${rosto(v.uid)}<span><strong>${h(pessoa(v.uid).nome)}</strong>${dia}</span></button>` : ''}
+  <div class="ficha">${prato(l.tipo, v.geral, v.fotos?.[0])}<div><h3>${h(l.nome)}</h3><small class="mudo">${h(lugarCidade(l))}</small>${quem ? '' : dia}</div>${v.geral != null ? `<b class="nota">${fmt(v.geral)}</b>` : ''}</div>
+  ${v.prato ? `<p><strong>Pediu:</strong> ${h(v.prato)}</p>` : ''}${v.texto ? `<p class="texto-livre">${h(v.texto)}</p>` : ''}${notinhas(v.notas || {})}${v.fotos?.length > 1 ? `<div class="album">${v.fotos.map(f => imgFoto(f)).join('')}</div>` : ''}
+  <div class="acoes fina"><button data-quero="${k}">Quero ir</button><button data-fui="${k}">Também fui</button><a class="botao" target="_blank" rel="noopener" href="${h(linkMaps(l))}">Maps</a></div></article>`; };
+let buscando; // uma busca por vez, válida por dois minutos
+function trazerFeed() {
+  if (feed.em && Date.now() - feed.em < 12e4) return Promise.resolve(feed);
+  return buscando ||= Promise.all(Nuvem.amigos().map(u => Nuvem.visitasDoAmigo(u, q => q.orderBy('data', 'desc').limit(25)).catch(() => []))).then(rs => feed = Object.assign(rs.flat().filter(v => v.l).sort(porData), { em: Date.now() })).finally(() => buscando = null);
+}
+// lugares que os amigos avaliaram, com a nota de cada um
+const dosAmigos = () => agrupar(feed).filter(r => r.nota != null).map(r => { const q = new Map(); r.vs.forEach(v => { if (v.geral != null && !q.has(v.uid)) q.set(v.uid, v.geral); }); return { ...r, nota: media([...q.values()]), dito: [...q].map(([u, n]) => `${pessoa(u).nome.split(' ')[0]} deu ${fmt(n)}`).join(', ') }; });
 async function telaAmigos() {
   const el = $('#v-amigos'), am = Nuvem.amigos(), ped = pedidosAmizade(), env = [...Nuvem.amizades].filter(([, a]) => !a.aceita && a.de === Nuvem.eu);
   const topo = `${ped.map(([u]) => `<div class="pedido">${rosto(u)}<span><strong>${h(pessoa(u).nome)}</strong> quer trocar diários com você.</span><div class="acoes"><button class="forte" data-aceita="${h(u)}">Aceitar</button><button data-recusa="${h(u)}">Recusar</button></div></div>`).join('')}
@@ -51,15 +60,15 @@ async function telaAmigos() {
     ${env.length ? `<p class="mudo">Esperando resposta: ${env.map(([u]) => h(pessoa(u).nome)).join(', ')}.</p>` : ''}`;
   const pinta = meio => { el.innerHTML = `<div class="miolo">${topo}${meio}</div>`; };
   if (!am.length) return pinta('<div class="vazio"><h2>Mesa para mais um</h2><p style="margin:10px 0 18px">Mande seu convite. Quando a pessoa criar a conta e você aceitar, as visitas dela aparecem aqui.</p><button class="forte" data-faz="convidar">Convidar amigos</button></div>');
-  const desenha = () => { vistas = []; pinta(feed.length ? `<div class="mural">${feed.slice(0, 40).map(v => cartaoVisita(v, true)).join('')}</div>` : '<p class="vazio">Seus amigos ainda não registraram nenhuma visita.</p>'); };
+  const desenha = () => { vistas = []; const bons = dosAmigos().filter(r => r.nota >= 7.5 && !visitasDe(lugarIgual(r.l)?.id).length).sort(porNota).slice(0, 12);
+    pinta(feed.length ? `${bons.length ? `<section class="bloco"><h2>Os amigos recomendam</h2><p class="mudo">Bem avaliados por eles e que você ainda não visitou.</p><div class="fila rolagem">${bons.map(r => celula(r, `data-vista="${vistas.push(r.vs[0]) - 1}"`, h(r.dito))).join('')}</div></section>` : ''}<h2>Últimas visitas</h2><div class="mural">${feed.slice(0, 40).map(v => cartaoVisita(v, true)).join('')}</div>` : '<p class="vazio">Seus amigos ainda não registraram nenhuma visita.</p>'); };
   if (feed.em) desenha(); else pinta('<p class="vazio">Buscando as visitas dos amigos…</p>');
-  if (Date.now() - feed.em < 12e4) return;
-  const rs = await Promise.all(am.map(u => Nuvem.visitasDoAmigo(u).catch(() => []))); feed = Object.assign(rs.flat().filter(v => v.l).sort(porData), { em: Date.now() }); if (aba === 'amigos') desenha();
+  const em = feed.em; await trazerFeed(); if (feed.em !== em && aba === 'amigos') desenha();
 }
-async function folhaAmigo(u) {
-  const p = pessoa(u); abrirFolha('amigo', p.nome, '<p class="vazio">Abrindo o diário…</p>', '<button class="texto" data-desfaz="' + h(u) + '">Desfazer amizade</button><span class="mudo"></span>');
-  let vs; try { vs = (await Nuvem.visitasDoAmigo(u, q => q.orderBy('data', 'desc').limit(60))).filter(v => v.l); } catch { vs = null; } if (folha !== 'amigo') return; vistas = [];
-  $('#folha .corpo').innerHTML = !vs ? '<p class="vazio">Não consegui abrir este diário agora.</p>' : `<div class="ficha amigo">${rosto(u)}<div class="linha-nota"><b class="nota">${fmt(media(vs.map(v => v.geral)))}</b><span class="mudo">média de ${vs.length >= 60 ? 'suas últimas 60' : vs.length} ${vs.length === 1 ? 'visita' : 'visitas'}</span></div></div>${vs.map(v => cartaoVisita(v)).join('') || '<p class="vazio">Nenhuma visita ainda.</p>'}`;
+async function pinosAmigos(enquadra) {
+  await trazerFeed(); if (!mapa?.verAmigos || aba !== 'mapa') return; mapa.amigos.clearLayers();
+  for (const r of dosAmigos()) if (r.l.lat != null && !visitasDe(lugarIgual(r.l)?.id).length) L.marker([r.l.lat, r.l.lng], { title: r.l.nome, alt: r.l.nome, icon: L.divIcon({ className: 'pino amigo', html: `<span>${fmt(r.nota)}</span>`, iconSize: [34, 34], iconAnchor: [17, 41] }) }).on('click', () => cartao({ ...(lugarIgual(r.l) || r.l), dito: r.dito })).addTo(mapa.amigos);
+  const ps = mapa.amigos.getLayers().map(m => m.getLatLng()).filter(p => cidadeDe(p.lat, p.lng) === regiao(cidade)); if (enquadra && ps.length && !ps.some(p => mapa.getBounds().contains(p))) mapa.fitBounds(L.latLngBounds(ps), { padding: [60, 60], maxZoom: 15 });
 }
 async function amigosAqui(l) {
   const am = Nuvem.amigos(); if (!am.length) return;
@@ -74,34 +83,37 @@ Object.assign(window.FAZ_NUVEM = {}, {
   'troca-entrada': () => { modoEntrada = modoEntrada === 'criar' ? 'entrar' : 'criar'; telaEntrada(); },
   esqueci: async () => { const m = $('#x-email').value.trim(); if (!m) return $('.erro').textContent = 'Escreva seu e-mail acima e toque de novo.'; try { await Nuvem.auth.sendPasswordResetEmail(m); $('.erro').textContent = 'Se houver conta com esse e-mail, o link para trocar a senha chega em instantes.'; } catch (e) { $('.erro').textContent = erroEntrada(e); } },
   convidar: async () => {
-    const url = LINK_CONVITE(), t = 'Bora comparar notas de restaurante no Garfada?';
-    if (navigator.share) try { return await navigator.share({ title: 'Garfada', text: t, url }); } catch (e) { if (e.name === 'AbortError') return; }
-    abrirFolha('convite', 'Convidar amigos', `<p>Quem abrir este link e criar a conta manda um pedido para você. É só aceitar.</p><input id="link-convite" readonly value="${h(url)}" aria-label="Link do convite"><div class="acoes"><button class="forte" data-faz="copiar-convite">Copiar link</button><a class="botao" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(t + ' ' + url)}">Mandar no WhatsApp</a></div>`);
+    mandarLink('Convidar amigos', 'Bora comparar notas de restaurante no Garfada?', LINK_CONVITE(), 'Quem abrir este link e criar a conta manda um pedido para você. É só aceitar.');
   },
-  'copiar-convite': async () => { try { await navigator.clipboard.writeText(LINK_CONVITE()); recado('Link copiado.'); } catch { $('#link-convite').select(); recado('Copie o link selecionado.'); } },
+  'copiar-link': async () => { const c = $('#link-convite'); try { await navigator.clipboard.writeText(c.value); recado('Link copiado.'); } catch { c.select(); recado('Copie o link selecionado.'); } },
   'salvar-nome': async () => { const nome = $('#c-nome').value.trim(); if (!nome) return recado('Falta o nome.'); try { const p = { ...Nuvem.perfil, nome }; await Nuvem.escreve(Nuvem.fs.doc('usuarios/' + Nuvem.eu).set(p)); Nuvem.perfil = p; $('#eu').innerHTML = rosto(Nuvem.eu); recado('Nome salvo.'); } catch (e) { recado(motivo(e)); } },
   sair: () => Nuvem.sair(),
   'excluir-conta': () => abrirFolha('excluir', 'Excluir sua conta?', '<p>Apaga de vez suas visitas, lugares, fotos e amizades. Não dá para desfazer.</p>', '<button data-faz="fechar">Voltar</button><button class="forte" data-faz="excluir-tudo">Excluir tudo</button>'),
   'excluir-tudo': async () => {
     if (Date.now() - new Date(Nuvem.auth.currentUser.metadata.lastSignInTime) > 24e4) return recado('Por segurança, saia, entre de novo e repita em até 4 minutos.');
     const b = $('[data-faz=excluir-tudo]'); b.disabled = true; b.textContent = 'Excluindo…'; try { await Nuvem.excluir(); } catch { b.disabled = false; b.textContent = 'Excluir tudo'; recado('Não deu para excluir tudo. Tente de novo.'); } },
-  'onde-estou': () => gps(p => { if (p.c && p.c !== cidade) trocarCidade(p.c, !cidade); mapa.setView([p.lat, p.lng], 17); mapa.eu?.remove(); mapa.eu = L.circleMarker([p.lat, p.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#2374d9', fillOpacity: 1 }).addTo(mapa); }),
-  perto: () => gps(async p => {
-    if (!p.c) return recado('Ainda não tenho os restaurantes da sua região. Busque pelo nome ou adicione na mão.');
-    if (p.c !== cidade) await trocarCidade(p.c, !cidade); $('#busca').value = ''; await carregarLugares(p.c).catch(() => {});
-    if (folha !== 'busca') return; const ls = (LUG[p.c] || []).map(l => [metros(p.lat, p.lng, l.lat, l.lng), l]).filter(a => a[0] < 600).sort((a, b) => a[0] - b[0]).slice(0, 25);
-    achados = ls.map(a => lugarIgual(a[1]) || a[1]); $('#achados').innerHTML = ls.map((a, i) => linhaAchado(achados[i], i, Math.round(a[0]) + ' m')).join('') || '<p class="mudo">Nenhum restaurante conhecido a menos de 600 m.</p>';
-  })
+  'onde-estou': () => gps(p => { if (p.c && p.c !== regiao(cidade)) trocarCidade(localDe(p.lat, p.lng), !cidade); mapa.setView([p.lat, p.lng], 17); mapa.eu?.remove(); mapa.eu = L.circleMarker([p.lat, p.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#2374d9', fillOpacity: 1 }).addTo(mapa); }),
+  'mapa-amigos': async () => { const b = $('#mapa-amigos'); mapa.verAmigos = !mapa.verAmigos; b.setAttribute('aria-pressed', mapa.verAmigos); mapa.amigos ||= L.layerGroup().addTo(mapa); mapa.amigos.clearLayers(); if (mapa.verAmigos) { await pinosAmigos(true); if (mapa.verAmigos && !mapa.amigos.getLayers().length) recado('Seus amigos ainda não avaliaram lugares que você não conhece.'); } },
+  perto: () => gps(chegarPerto),
+  'achar-cidade': () => gps(async p => { if (!p.c) return recado('Sua cidade ainda não está no mapa. Você pode registrar assim mesmo.'); await trocarCidade(localDe(p.lat, p.lng), true); recado(`Sua cidade: ${nomeCidade(cidade)}.`); }),
+  'estou-aqui': () => gps(p => { if (folha !== 'editar' || !mini) return; const f = form; if (p.c && p.c !== f.rg) { f.rg = p.c; mini.cidade(p.c).catch(() => {}); } mini.setView([p.lat, p.lng], 18); carregarRuas(f.rg).then(() => form === f && mini && fixar(f), () => {}); fixar(f); })
 });
-function gps(f) {
-  if (!navigator.geolocation) return recado('Este navegador não informa a localização.'); recado('Procurando você…');
-  navigator.geolocation.getCurrentPosition(p => { $('#recado').hidden = true; const { latitude: lat, longitude: lng } = p.coords; f({ lat, lng, c: cidadeDe(lat, lng) }); }, e => recado(e.code === 1 ? 'Libere a localização nas permissões do navegador.' : 'Não consegui achar sua localização.'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+async function chegarPerto(p) {
+  if (!p.c) return recado('Ainda não tenho os restaurantes da sua região. Busque pelo nome ou adicione na mão.');
+  if (p.c !== regiao(cidade)) await trocarCidade(localDe(p.lat, p.lng), !cidade); await carregarLugares(p.c).catch(() => {});
+  if (folha !== 'busca') return; $('#busca').value = ''; if (!cruPerto()) $('#achados').innerHTML = '<p class="mudo">Nenhum restaurante conhecido a menos de 1,5 km.</p>';
+}
+// se a localização já foi liberada antes, a lista abre pelos mais próximos sem pedir nada
+async function pertoSozinho() { try { if ((await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') gps(p => { if (p.c && folha === 'busca' && !$('#busca').value) chegarPerto(p); }, true); } catch { /* Safari antigo */ } }
+function gps(f, quieto) {
+  if (!navigator.geolocation) return recado('Este navegador não informa a localização.'); if (!quieto) recado('Procurando você…');
+  navigator.geolocation.getCurrentPosition(p => { if (!quieto) $('#recado').hidden = true; const { latitude: lat, longitude: lng } = p.coords; aqui = { lat, lng }; f({ lat, lng, c: cidadeDe(lat, lng) }); }, e => quieto || recado(e.code === 1 ? 'Libere a localização nas permissões do navegador.' : 'Não consegui achar sua localização.'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
 }
 document.addEventListener('click', async e => {
   const d = e.target.closest('button')?.dataset; if (!d || !NUVEM) return;
   try {
-    if (d.amigo) folhaAmigo(d.amigo); else if (d.aceita) await Nuvem.aceitar(d.aceita); else if (d.recusa) await Nuvem.desfazer(d.recusa);
-    else if (d.desfaz) { await Nuvem.desfazer(d.desfaz); fecharFolha(); recado('Amizade desfeita.'); }
+    if (d.amigo) { if (folha) fecharFolha(); location.hash = '#u/' + d.amigo; } else if (d.aceita) await Nuvem.aceitar(d.aceita); else if (d.recusa) await Nuvem.desfazer(d.recusa);
+    else if (d.desfaz) { await Nuvem.desfazer(d.desfaz); fecharFolha(); location.hash = '#amigos'; recado('Amizade desfeita.'); }
     else if (d.quero || d.fui) { const x = vistas[d.quero ?? d.fui]?.l; if (!x) return; const l = lugarIgual(x) || { ...x }; if (d.fui) return folhaVisita(l); await garantirLugar(l, { quero: true }); recado('Entrou na lista “Quero ir”.'); }
   } catch (x) { recado(motivo(x)); }
 });

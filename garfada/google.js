@@ -12,7 +12,7 @@ function lerLink(txt) {
 }
 function linkMaps(l) {
   if (ehLinkG(l.maps)) return l.maps;
-  const q = [l.nome, l.end, !l.end && nomeCidade(cidadeDe(l.lat, l.lng))].filter(Boolean).join(', ');
+  const q = [l.nome, l.end, !l.end && l.lat != null && nomeCidade(localDe(l.lat, l.lng))].filter(Boolean).join(', ');
   return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 }
 async function abrirZip(buf) { // Takeout chega em .zip

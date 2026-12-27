@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&display=swap">
 <link rel="stylesheet" href="lib/leaflet.css">
-<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="estilo.css?v=3">
 </head>
 <body>
 <header>
@@ -42,20 +42,22 @@
   </section>
   <section id="v-mapa" hidden>
     <div id="mapa"></div>
-    <div class="sobre"><select id="cidade-mapa" aria-label="Cidade do mapa"></select><button type="button" class="so-nuvem" data-faz="onde-estou">Onde estou</button><p id="aviso-mapa" role="status"></p></div>
+    <div class="sobre"><select id="cidade-mapa" aria-label="Cidade do mapa"></select><div class="acoes so-nuvem"><button type="button" data-faz="onde-estou">Onde estou</button><button type="button" id="mapa-amigos" data-faz="mapa-amigos" aria-pressed="false">Dos amigos</button></div><p id="aviso-mapa" role="status"></p></div>
     <div id="cartao" hidden></div>
   </section>
   <section id="v-voce" hidden></section>
   <section id="v-amigos" hidden></section>
+  <section id="v-perfil" hidden></section>
 </main>
 <dialog id="folha" aria-labelledby="folha-titulo"></dialog>
 <div id="recado" role="status" hidden></div>
 <script src="lib/leaflet.js"></script>
-<script src="pratos.js"></script>
-<script src="mapa.js"></script>
-<script src="google.js"></script>
-<script src="nuvem.js"></script>
-<script src="amigos.js"></script>
-<script src="app.js"></script>
+<script src="pratos.js?v=3"></script>
+<script src="mapa.js?v=3"></script>
+<script src="google.js?v=3"></script>
+<script src="nuvem.js?v=3"></script>
+<script src="amigos.js?v=3"></script>
+<script src="perfil.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
