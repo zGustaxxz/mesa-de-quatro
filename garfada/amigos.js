@@ -21,7 +21,8 @@ async function portaria() {
   const c = new URLSearchParams(location.search).get('convite'); if (c && /^\w{6,128}$/.test(c)) guarda('garfada-convite', c);
   if (location.search) history.replaceState(null, '', location.pathname + location.hash);
   document.body.classList.add('nuvem', 'fora');
-  document.head.insertAdjacentHTML('beforeend', '<link rel="manifest" href="app.webmanifest"><link rel="icon" href="icone.png"><link rel="apple-touch-icon" href="icone.png"><meta name="theme-color" content="#d4261c">');
+  $('meta[name=viewport]').content = 'width=device-width,initial-scale=1,viewport-fit=cover';
+  document.head.insertAdjacentHTML('beforeend', '<meta name="apple-mobile-web-app-title" content="Garfada"><link rel="manifest" href="app.webmanifest"><link rel="icon" href="icone.png"><link rel="apple-touch-icon" href="icone.png"><meta name="theme-color" content="#d4261c">');
   try { await Nuvem.ligar(); } catch (e) { $('#v-diario').innerHTML = `<p class="vazio">${e?.code === 'sem-config' ? 'O Garfada ainda está sendo montado. Volte daqui a pouco.' : 'O Garfada não carregou. Confira a conexão e recarregue a página.'}</p>`; return false; }
   Nuvem.pedirEntrada = () => { if (!$('#entrada')) telaEntrada(); };
   const u = await Nuvem.entrou(); $('#v-diario').innerHTML = '<p class="vazio">Abrindo seu diário…</p>';

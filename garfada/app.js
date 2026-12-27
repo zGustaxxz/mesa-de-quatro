@@ -120,11 +120,11 @@ function cartao(l) {
 /* ---------- folhas ---------- */
 function abrirFolha(nome, titulo, corpo, pe = '') {
   folha = nome; const d = $('#folha'), av = $('#recado'); av.hidden = true; document.body.append(av);
-  d.innerHTML = `<div class="topo"><h2 id="folha-titulo">${h(titulo)}</h2><button class="fechar" data-faz="fechar" aria-label="Fechar">×</button></div><div class="corpo">${corpo}</div><div class="pe">${pe}</div>`;
+  d.innerHTML = `<div class="topo"><h2 id="folha-titulo" tabindex="-1" autofocus>${h(titulo)}</h2><button class="fechar" data-faz="fechar" aria-label="Fechar">×</button></div><div class="corpo">${corpo}</div><div class="pe">${pe}</div>`;
   if (!d.open) d.showModal();
 }
 let mini;
-function fecharFolha() { mini?.remove(); mini = null; folha = null; form = null; document.body.append($('#recado')); if ($('#folha').open) $('#folha').close(); }
+function fecharFolha() { mini?.remove(); mini = null; folha = null; form = null; document.activeElement?.blur(); document.documentElement.classList.remove('teclado'); document.body.append($('#recado')); if ($('#folha').open) $('#folha').close(); }
 const sujo = () => folha === 'visita' && form && JSON.stringify(form.v) !== form.antes || form?.novas?.length;
 function tentarFechar() {
   if (!sujo()) return fecharFolha();
@@ -349,6 +349,16 @@ async function abrir(volta) {
   db.doc('config/app').onSnapshot(s => { E.cfg = s.exists ? { ...s.data() } : {}; if (!cidade && E.cfg.cidade) trocarCidade(E.cfg.cidade); }, () => {});
   if (volta?.v) { form = { ...volta, novas: [], tiradas: volta.tiradas || [] }; pintarVisita(); recado('Seu rascunho voltou.'); }
 }
+// teclado do celular: a folha acompanha a parte visível da tela
+const vista = window.visualViewport;
+function acomodar() {
+  const r = document.documentElement, t = !!folha && vista.scale < 1.05 && r.clientHeight - vista.height > 120;
+  r.style.setProperty('--alto', vista.height + 'px'); r.style.setProperty('--topo', vista.offsetTop + 'px');
+  if (t === r.classList.contains('teclado')) return;
+  r.classList.toggle('teclado', t); const f = document.activeElement;
+  if (t && f?.closest('.corpo')) requestAnimationFrame(() => f.scrollIntoView({ block: 'center' }));
+}
+if (vista) for (const e of ['resize', 'scroll']) vista.addEventListener(e, acomodar);
 const quente = window.claude?.hot;
 quente?.snapshot?.(() => folha === 'visita' && form?.v ? { l: form.l, v: form.v, antes: form.antes, tiradas: form.tiradas, dataMexida: form.dataMexida } : {});
 quente?.ready ? quente.ready(abrir) : abrir(quente?.data);
