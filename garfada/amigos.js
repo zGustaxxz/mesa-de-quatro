@@ -76,7 +76,15 @@ async function amigosAqui(l) {
   const el = $('#amigos-aqui'); if (!el || form?.lugar !== l.id || !rs.length) return;
   el.innerHTML = `<h3>Seus amigos aqui</h3><dl class="barras">${rs.map(vs => { const n = media(vs.map(v => v.geral)); return `<div><dt>${h(pessoa(vs[0].uid).nome.split(' ')[0])}</dt><dd class="trilho"><i style="width:${(n || 0) * 10}%"></i></dd><dd>${fmt(n)}</dd></div>`; }).join('')}</dl>`;
 }
-const telaConta = () => `<div class="google conta"><h2>Sua conta</h2><p>Seus amigos aceitos veem suas visitas, notas, comentários, fotos, valores e com quem você foi. Mais ninguém.</p><div class="acoes"><button data-faz="sair">Sair</button><button class="texto" data-faz="excluir-conta">Excluir conta</button></div></div>`;
+// aba esquecida aberta no celular segue no código antigo: ao voltar para ela, confere e recarrega
+const VERSAO = +/\?v=(\d+)/.exec(document.currentScript?.src || '')?.[1] || 0; let conferido = 0;
+async function novaVersao() { const t = await (await fetch(location.pathname, { cache: 'reload' })).text(); return +/amigos\.js\?v=(\d+)/.exec(t)?.[1] || 0; }
+async function conferirVersao() {
+  if (!NUVEM || document.hidden || Date.now() - conferido < 6e4) return; conferido = Date.now();
+  try { const v = await novaVersao(); if (v > VERSAO && !folha && !document.hidden && guarda('garfada-versao') !== String(v)) { guarda('garfada-versao', String(v)); location.reload(); } } catch { /* sem internet: tenta na próxima volta */ }
+}
+if (NUVEM) { document.addEventListener('visibilitychange', conferirVersao); addEventListener('pageshow', conferirVersao); }
+const telaConta = () => `<div class="google conta"><h2>Sua conta</h2><p>Seus amigos aceitos veem suas visitas, notas, comentários, fotos, valores e com quem você foi. Mais ninguém.</p><div class="acoes"><button data-faz="atualizar">Atualizar o app</button><button data-faz="sair">Sair</button><button class="texto" data-faz="excluir-conta">Excluir conta</button></div><small class="mudo">Versão ${VERSAO}</small></div>`;
 const LINK_CONVITE = () => `${location.origin}${location.pathname}?convite=${Nuvem.eu}`;
 Object.assign(window.FAZ_NUVEM = {}, {
   google: async () => { try { await Nuvem.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); } catch (e) { const el = $('.erro'); if (el) el.textContent = erroEntrada(e); } },
@@ -86,6 +94,7 @@ Object.assign(window.FAZ_NUVEM = {}, {
     mandarLink('Convidar amigos', 'Bora comparar notas de restaurante no Garfada?', LINK_CONVITE(), 'Quem abrir este link e criar a conta manda um pedido para você. É só aceitar.');
   },
   'copiar-link': async () => { const c = $('#link-convite'); try { await navigator.clipboard.writeText(c.value); recado('Link copiado.'); } catch { c.select(); recado('Copie o link selecionado.'); } },
+  atualizar: async () => { recado('Atualizando…'); try { await novaVersao(); location.reload(); } catch { recado('Sem conexão agora. Tente de novo.'); } },
   sair: () => Nuvem.sair(),
   'excluir-conta': () => abrirFolha('excluir', 'Excluir sua conta?', '<p>Apaga de vez suas visitas, lugares, fotos e amizades. Não dá para desfazer.</p>', '<button data-faz="fechar">Voltar</button><button class="forte" data-faz="excluir-tudo">Excluir tudo</button>'),
   'excluir-tudo': async () => {

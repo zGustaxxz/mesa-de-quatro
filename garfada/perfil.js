@@ -123,12 +123,13 @@ async function cartazPerfil(op) {
     assinar(g, F.assina, d.titulo);
   });
 }
+const IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1;
 let part;
 function folhaPartilha(id) { // id de uma visita sua, ou nada para o seu perfil
   const v = id && E.visitas.get(id), l = v && E.lugares.get(v.lugar); if (id && !l) return;
-  part = { v, l, op: { texto: false, foto: true, formato: 'stories', qual: 0 }, arq: null }; const marca = (k, n) => `<label class="marca"><input type="checkbox" data-op="${k}"${part.op[k] ? ' checked' : ''}>${n}</label>`;
-  abrirFolha('partilha', id ? 'Compartilhar visita' : 'Compartilhar perfil', `<div class="abas formato" role="group" aria-label="Formato"><button data-formato="stories" aria-pressed="true">Stories</button><button data-formato="post" aria-pressed="false">Post</button></div><div class="previa" id="previa" role="status">Montando a imagem…</div>
-    ${v?.fotos?.length > 1 ? `<div class="escolha rolagem" role="group" aria-label="Qual foto">${v.fotos.map((f, i) => `<button data-qual="${i}" aria-pressed="${!i}" aria-label="Foto ${i + 1}">${imgFoto(f)}</button>`).join('')}</div>` : ''}${v && (v.texto || v.fotos?.length) ? `<div class="marcas">${v.fotos?.length ? marca('foto', 'Mostrar a foto') : ''}${v.texto ? marca('texto', 'Mostrar o comentário') : ''}</div>` : ''}<p class="mudo" id="dica-partilha"></p>`, '');
+  part = { v, l, op: { texto: false, foto: true, formato: 'stories', qual: 0 }, arq: null }; const dica = '<p class="mudo" id="dica-partilha"></p>', marca = (k, n) => `<label class="marca"><input type="checkbox" data-op="${k}"${part.op[k] ? ' checked' : ''}>${n}</label>`;
+  abrirFolha('partilha', id ? 'Compartilhar visita' : 'Compartilhar perfil', `<div class="abas formato" role="group" aria-label="Formato"><button data-formato="stories" aria-pressed="true">Stories</button><button data-formato="post" aria-pressed="false">Post</button></div>${IPHONE ? dica : ''}<div class="previa" id="previa" role="status">Montando a imagem…</div>
+    ${v?.fotos?.length > 1 ? `<div class="escolha rolagem" role="group" aria-label="Qual foto">${v.fotos.map((f, i) => `<button data-qual="${i}" aria-pressed="${!i}" aria-label="Foto ${i + 1}">${imgFoto(f)}</button>`).join('')}</div>` : ''}${v && (v.texto || v.fotos?.length) ? `<div class="marcas">${v.fotos?.length ? marca('foto', 'Mostrar a foto') : ''}${v.texto ? marca('texto', 'Mostrar o comentário') : ''}</div>` : ''}${IPHONE ? '' : dica}`, '');
   montar();
 }
 async function montar() {
@@ -137,8 +138,11 @@ async function montar() {
   p.arq = new File([b], `garfada-${p.op.formato}.jpg`, { type: 'image/jpeg' }); p.url && URL.revokeObjectURL(p.url); p.url = URL.createObjectURL(b);
   p.texto = p.v ? `${p.l.nome}${p.v.geral != null ? `: nota ${fmt(p.v.geral)}` : ''} no meu Garfada.` : 'Meu diário de restaurantes no Garfada.';
   $('#previa').innerHTML = `<img src="${p.url}" alt="${h(p.texto)}">`; const pode = navigator.canShare?.({ files: [p.arq] });
-  $('#dica-partilha').textContent = `${st ? pode ? 'Na janela que abrir, escolha o Stories do Instagram.' : 'Baixe a imagem e abra no Stories do Instagram.' : pode ? 'Na janela que abrir, escolha para onde mandar.' : 'Baixe a imagem para publicar.'} Vai só a imagem, sem link.`;
-  $('#folha .pe').innerHTML = `<button data-faz="copiar-perfil">Copiar link</button><button ${pode ? '' : 'class="forte" '}data-faz="baixar-cartaz">Baixar${pode ? '' : ' imagem'}</button>${pode ? `<button class="forte" data-faz="mandar-cartaz">${st ? 'Publicar' : 'Enviar'}</button>` : ''}`;
+  // no iPhone o Stories vai pela galeria: a janela de compartilhar pode levar o endereço do site junto
+  const link = p.v ? '' : '<button data-faz="copiar-perfil">Copiar link</button>', manda = t => `<button${t === 'Outros apps' ? '' : ' class="forte"'} data-faz="mandar-cartaz">${t}</button>`;
+  $('#dica-partilha').innerHTML = IPHONE ? st ? '<strong>1.</strong> Segure o dedo na imagem e toque em Salvar em Fotos.<br><strong>2.</strong> Toque em Abrir Instagram e escolha a foto no Stories.' : 'Para o Instagram, segure o dedo na imagem, toque em Salvar em Fotos e publique pela galeria.'
+    : `${st ? pode ? 'Na janela que abrir, escolha o Stories do Instagram.' : 'Baixe a imagem e abra no Stories do Instagram.' : pode ? 'Na janela que abrir, escolha para onde mandar.' : 'Baixe a imagem para publicar.'} Vai só a imagem, sem link.`;
+  $('#folha .pe').innerHTML = link + (IPHONE ? st ? `${pode ? manda('Outros apps') : ''}<button class="forte" data-faz="abre-insta">Abrir Instagram</button>` : pode ? manda('Enviar') : '' : `<button ${pode ? '' : 'class="forte" '}data-faz="baixar-cartaz">Baixar${pode ? '' : ' imagem'}</button>${pode ? manda(st ? 'Publicar' : 'Enviar') : ''}`);
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-formato],[data-qual]'); if (!b || !part) return; const d = b.dataset; if (d.formato) part.op.formato = d.formato; else { part.op.qual = +d.qual; part.op.foto = true; const c = $('[data-op=foto]'); if (c) c.checked = true; }
@@ -150,6 +154,7 @@ Object.assign(window.FAZ_NUVEM, {
   'partilhar-perfil': () => folhaPartilha(), 'partilhar-visita': () => { const v = [...E.visitas.values()].sort(porData).find(v => v.geral != null && E.lugares.has(v.lugar)); v && folhaPartilha(v.id); },
   // só o arquivo: com texto ou link junto, o Instagram do iPhone mostra o link na publicação
   'mandar-cartaz': async () => { try { await navigator.share({ files: [part.arq] }); } catch (e) { if (e.name !== 'AbortError') recado('Não deu para compartilhar. Baixe a imagem.'); } },
+  'abre-insta': () => { location.href = 'instagram://story-camera'; setTimeout(() => document.hidden || recado('Se o Instagram não abriu, abra por fora e escolha a foto na galeria.'), 2500); },
   'baixar-cartaz': () => { const a = document.createElement('a'); a.href = part.url; a.download = part.arq.name; document.body.append(a); a.click(); a.remove(); }, 'copiar-perfil': () => copiar(LINK_PERFIL(Nuvem.eu)),
   'partilhar-amigo': () => mandarLink('Compartilhar perfil', `Veja o perfil de ${pessoa(Nuvem.vendo).nome} no Garfada.`, LINK_PERFIL(Nuvem.vendo), 'Quem abrir este link vê o nome e pode pedir amizade. As visitas continuam só para amigos aceitos.'),
   'desfazer-amizade': () => { const u = Nuvem.vendo; abrirFolha('desfazer', 'Desfazer amizade?', `<p>Você e ${h(pessoa(u).nome)} deixam de ver o diário um do outro.</p>`, `<button data-faz="fechar">Voltar</button><button class="forte" data-desfaz="${h(u)}">Desfazer</button>`); }
