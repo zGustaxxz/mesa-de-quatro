@@ -17,7 +17,7 @@ class RedeT {
     this.iv = setInterval(() => { const now = Date.now(), slept = now - last > 3000; last = now; const l = ps(); for (const p of here) if (!l.includes(p) && !slept) cb.left(p); here = l; const c = r.connected(); if (c !== on) cb.link(on = c); if (!host) for (const p of r.peers()) if (p.presence.p9 === 'h') r.direto(p.peer); }, 400); // quem entra é quem chama o dono
     while (!r.connected()) { if (this.dead) return; if (Date.now() - t0 > 15000) { this.close(); throw { code: 'network' }; } await new Promise(k => setTimeout(k, 150)); }
   }
-  send(o) { if (this.ps && !this.dead) { const l = this.ps(); if (l.length) this.r.jato('p9', { z: ++this.z, o }, l); } }
+  send(o) { if (this.ps && !this.dead) { const l = this.ps(); if (l.length) this.r.jato('p9', { z: ++this.z, o }, l, true); } }
   close() { this.dead = true; clearInterval(this.iv); this.r?.sai(); }
 }
 // BroadcastChannel: só para testes com duas abas

@@ -7,4 +7,6 @@ export const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
 export const ss = (a, b, x) => { x = lim((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 export const outro = r => r === 'A' ? 'B' : 'A';
 export const ang = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+// arquivo do jogo: três tentativas, cada uma com prazo, para um tropeço da internet não virar tela de erro
+export async function busca(u, n = 3) { for (let k = 1; ; k++) { const c = globalThis.AbortController ? new AbortController() : null, t = setTimeout(() => c?.abort(), 25000 * k); try { const r = await fetch(u, c ? { signal: c.signal } : {}); if (!r.ok) throw new Error('Não carregou ' + u); return await r.arrayBuffer(); } catch (e) { if (k >= n) throw e; await new Promise(z => setTimeout(z, 500 * k * k)); } finally { clearTimeout(t); } } }
 export const PI = Math.PI, H2 = PI / 2, TAU = PI * 2;
