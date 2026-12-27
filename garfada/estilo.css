@@ -87,7 +87,7 @@ main{grid-row:2;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;po
 #cartao{position:absolute;inset:auto 12px 28px;max-width:460px;margin:auto;z-index:1;background:var(--bg);border-radius:18px;padding:14px;box-shadow:0 4px 18px #0004;display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:4px 14px;align-items:center}
 #cartao .acoes{grid-column:1/-1;margin-top:6px}
 .acoes{display:flex;gap:8px;flex-wrap:wrap}
-a.botao{display:inline-flex;align-items:center;min-height:44px;border-radius:999px;background:var(--papel);color:var(--ink);padding:9px 18px;font-weight:600;text-decoration:none}
+:is(a,label).botao{display:inline-flex;align-items:center;min-height:44px;border-radius:999px;background:var(--papel);color:var(--ink);padding:9px 18px;font-weight:600;text-decoration:none}
 .fechar{align-self:start;width:44px;padding:0;background:none;font-size:24px;line-height:1}
 /* quem gira é o ::before: girar o .pino giraria também a posição que o Leaflet dá */
 .pino{display:grid;place-items:center}.pino::before{content:"";position:absolute;inset:0;border-radius:50% 50% 50% 4px;rotate:-45deg;background:var(--pino);border:2px solid #fff;box-shadow:0 1px 5px #0006}
@@ -173,10 +173,17 @@ nav a{position:relative}.novidade::after{content:"";position:absolute;top:4px;le
 .amiga .ficha{grid-template-columns:84px minmax(0,1fr) auto}.amiga .ficha .nota{font-size:40px}.quem{text-align:left}.quem small{display:block;font-weight:400;line-height:1.2}
 .amiga .ficha small{display:block;line-height:1.35;margin-top:3px}
 .notinhas{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:6px}.notinhas li{background:var(--papel);border-radius:9px;padding:3px 10px;font-size:14px}.notinhas b{color:var(--brasa)}
-.fina :is(button,a.botao){min-height:42px;padding:7px 15px;font-size:15px}
+.fina :is(button,.botao){min-height:42px;padding:7px 15px;font-size:15px}
 .onde{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
 .previa{display:grid;place-items:center;min-height:52vh;color:var(--mudo)}.previa img{display:block;max-width:100%;height:auto;max-height:52vh;border-radius:12px;box-shadow:0 3px 14px #0003}
 .formato{margin:0;justify-content:center}#folha:has(.formato) .pe{gap:6px}#folha:has(.formato) .pe button{padding-inline:13px}.escolha{min-height:76px;display:flex;gap:10px;overflow-x:auto;padding:4px}.escolha button{flex:none;width:68px;height:68px;min-height:0;padding:0;border-radius:14px;overflow:hidden}.escolha [aria-pressed=true]{outline:3px solid var(--brasa);outline-offset:1px}.escolha img{width:100%;height:100%;object-fit:cover;display:block}
 .marcas{display:grid;gap:4px}.marca{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600}.marca input{width:22px;height:22px;min-height:0;accent-color:#d4261c;flex:none}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){.cel .prato,.item .prato{transition:rotate .25s}:is(.cel,.item):hover .prato{rotate:9deg}}
 @media(hover:hover){.item:hover strong,.cel:hover strong{text-decoration:underline;text-underline-offset:3px}button:not(.item,.cel,.mesa,.texto,.quem,.achados button):hover,a.botao:hover{filter:brightness(.95)}}
+/* capa, bio e edição do perfil */
+.toalha.com-capa{background:none;position:relative;padding-top:calc(clamp(190px,25vw,320px) - 56px)}.toalha>.capa{position:absolute;inset:0 0 auto;width:100%;height:clamp(190px,25vw,320px);object-fit:cover;background:var(--pano)}.com-capa .cracha{position:relative;border-radius:18px;box-shadow:0 2px 18px #0003}
+.bio{white-space:pre-line;overflow-wrap:anywhere}
+#p-form,#p-previa,#p-corte{display:grid;gap:16px}#p-previa{gap:0}.p-capa{position:relative;aspect-ratio:2;max-height:260px;width:100%;border-radius:16px;overflow:hidden;background:var(--pano);background-image:linear-gradient(90deg,#fff3 50%,#0000 50%),linear-gradient(#fff3 50%,#0000 50%);background-size:36px 36px}.p-capa .capa{width:100%;height:100%;object-fit:cover;display:block}.p-capa .acoes{position:absolute;right:10px;top:10px}.p-capa :is(button,.botao){background:var(--bg);color:var(--ink)}
+.p-foto{display:flex;gap:14px;align-items:flex-start;padding-left:14px;margin-top:-34px;position:relative}.p-foto .rosto{width:92px;height:92px;font-size:42px;border:4px solid var(--bg)}.p-foto .acoes{padding-top:46px;gap:4px}
+label.botao{position:relative;cursor:pointer;overflow:hidden}label.botao input{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0;height:100%;padding:0;font-size:0}label.botao:focus-within{outline:3px solid var(--folha);outline-offset:2px}
+#quadro{display:block;width:100%;touch-action:none;cursor:grab;border-radius:16px;justify-self:center}#quadro.foto{width:min(100%,300px);border-radius:50%}#quadro:active{cursor:grabbing}#zoom{padding:0;border:0;accent-color:var(--brasa)}

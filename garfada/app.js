@@ -69,7 +69,7 @@ function telaLugares() {
 function telaVoce() {
   if (!E.ok.lugares || !E.ok.visitas) return;
   const vs = [...E.visitas.values()], rs = [...E.lugares.values()].map(resumo).filter(r => r.vs.length), g = media(vs.map(v => v.valor)), ano = hoje().slice(0, 4), d = destaques(rs, r => r.l.fav);
-  $('#v-voce').innerHTML = `${cabeca(NUVEM ? Nuvem.eu : '', NUVEM ? Nuvem.perfil.nome : 'Seu perfil', NUVEM ? desdeQuando(Nuvem.perfil.criado) : '', vs.length ? [[vs.length, plural(vs.length, 'visita', 'visitas')], [rs.length, plural(rs.length, 'lugar', 'lugares')], [fmt(media(vs.map(v => v.geral))), 'nota média'], [vs.filter(v => v.data?.startsWith(ano)).length, `em ${ano}`], ...(g != null ? [[h(reais(Math.round(g))), 'por pessoa']] : [])] : null, NUVEM ? `${vs.length ? '<button class="forte" data-faz="partilhar-perfil">Compartilhar perfil</button>' : ''}<button data-faz="convidar">Convidar amigos</button>` : '')}
+  $('#v-voce').innerHTML = `${cabeca(NUVEM ? Nuvem.eu : '', NUVEM ? Nuvem.perfil.nome : 'Seu perfil', NUVEM ? desdeQuando(Nuvem.perfil.criado) : '', vs.length ? [[vs.length, plural(vs.length, 'visita', 'visitas')], [rs.length, plural(rs.length, 'lugar', 'lugares')], [fmt(media(vs.map(v => v.geral))), 'nota média'], [vs.filter(v => v.data?.startsWith(ano)).length, `em ${ano}`], ...(g != null ? [[h(reais(Math.round(g))), 'por pessoa']] : [])] : null, NUVEM ? `${vs.length ? '<button class="forte" data-faz="partilhar-perfil">Compartilhar perfil</button>' : ''}<button data-faz="editar-perfil">Editar perfil</button><button data-faz="convidar">Convidar amigos</button>` : '')}
     <div class="miolo">${quatro(d, r => `data-lugar="${h(r.l.id)}"`, d.titulo !== 'Favoritos' ? '<p class="mudo">Para escolher seus 4 favoritos, abra um lugar e toque em Favoritar.</p>' : '')}${vs.length ? estatisticas(vs, v => E.lugares.get(v.lugar)?.tipo) : ''}
     <div class="google"><h2>Google Maps</h2><p>Traga suas avaliações, listas salvas e a linha do tempo, que mostra os lugares onde você parou. Depois leve suas notas de volta como um mapa seu.</p>
     <div class="acoes">${podeEditar ? '<button class="forte" data-faz="importar">Trazer do Google Maps</button>' : ''}${baixa && vs.length ? '<button data-faz="exportar">Levar notas para o Google Maps</button>' : ''}</div>
@@ -131,7 +131,7 @@ function abrirFolha(nome, titulo, corpo, pe = '') {
 }
 let mini;
 function fecharFolha() { mini?.remove(); mini = null; folha = null; form = null; document.activeElement?.blur(); document.documentElement.classList.remove('teclado'); document.body.append($('#recado')); if ($('#folha').open) $('#folha').close(); }
-const sujo = () => folha === 'visita' && form && JSON.stringify(form.v) !== form.antes || form?.novas?.length;
+const sujo = () => folha === 'perfil' && perfilMexido() || folha === 'visita' && form && JSON.stringify(form.v) !== form.antes || form?.novas?.length;
 function tentarFechar() {
   if (!sujo()) return fecharFolha();
   $('#folha .pe').innerHTML = '<span class="mudo">Descartar o que você preencheu?</span><button data-faz="descartar">Descartar</button><button class="forte" data-faz="continuar">Continuar</button>';
@@ -208,8 +208,11 @@ function pintarFotos() {
 async function encolher(f) {
   const u = URL.createObjectURL(f), i = new Image(); try { i.src = u; await i.decode(); } finally { URL.revokeObjectURL(u); }
   const lado = NUVEM ? 1300 : 1400, e = Math.min(1, lado / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = i.naturalWidth * e; c.height = i.naturalHeight * e; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+  return emJpeg(c, NUVEM ? .76 : .84);
+}
+async function emJpeg(c, q) { // o banco aceita até 900 KB por foto
   const jpg = q => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('foto')), 'image/jpeg', q));
-  let q = NUVEM ? .76 : .84, b = await jpg(q); while (NUVEM && b.size > 8e5 && q > .3) b = await jpg(q -= .15); return b; // o banco aceita até 900 KB por foto
+  let b = await jpg(q); while (NUVEM && b.size > 8e5 && q > .3) b = await jpg(q -= .15); return b;
 }
 async function garantirLugar(l, extra = {}) {
   if (l.id && E.lugares.has(l.id)) { if (Object.keys(extra).some(k => l[k] !== extra[k])) await salvar('lugares', l.id, { ...E.lugares.get(l.id), ...extra }); return l.id; }
@@ -315,7 +318,7 @@ async function exportar() {
 const lugarSel = () => E.lugares.get(form?.lugar);
 const FAZ = {
   novo: () => folhaBusca(), importar: folhaImportar, exportar, religar: ligarMapa, fechar: tentarFechar, descartar: fecharFolha, salvar: salvarVisita, 'salvar-lugar': salvarLugar, trazer,
-  continuar: () => { const y = $('#folha .corpo').scrollTop; pintarVisita(); $('#folha .corpo').scrollTop = y; }, 'fecha-cartao': () => cartao(null), 'visita-sel': () => folhaVisita(sel),
+  continuar: () => { if (folha === 'perfil') return pePerfil(); const y = $('#folha .corpo').scrollTop; pintarVisita(); $('#folha .corpo').scrollTop = y; }, 'fecha-cartao': () => cartao(null), 'visita-sel': () => folhaVisita(sel),
   'quero-sel': async () => { try { const id = await garantirLugar(sel, { quero: true }); cartao(E.lugares.get(id) || null); recado('Entrou na lista “Quero ir”.'); } catch (e) { recado(motivo(e)); } },
   'visita-lugar': () => folhaVisita(lugarSel()), 'editar-lugar': () => folhaEditar(lugarSel()),
   'quero-lugar': async () => { const l = lugarSel(); try { const n = { ...l, quero: !l.quero }; await salvar('lugares', l.id, n); E.lugares.set(l.id, n); if (folha === 'lugar') folhaLugar(l.id); } catch (e) { recado(motivo(e)); } },
@@ -373,7 +376,7 @@ async function abrir(volta) {
   podeEditar = (await u?.canEdit?.()) ?? true; $('#novo').hidden = !podeEditar;
   const morreu = () => { clearTimeout(tempo); semDados('Não consegui abrir o diário. Recarregue a página.'); recado('A conexão com o diário caiu. Recarregue a página.'); };
   for (const c of ['lugares', 'visitas']) db.collection(c).onSnapshot(s => {
-    if (s.metadata?.fromCache && s.empty) return; E[c] = new Map(s.docs.map(x => [x.id, { ...x.data(), id: x.id }])); E.ok[c] = true; if (E.ok.lugares && E.ok.visitas) clearTimeout(tempo); redesenha();
+    if (s.metadata?.fromCache && s.empty) return; E[c] = new Map(s.docs.map(x => [x.id, { ...x.data(), id: x.id }])); E.ok[c] = true; if (NUVEM && c === 'lugares') { Nuvem.extra = E.lugares.get('perfil') || {}; E.lugares.delete('perfil'); $('#eu').innerHTML = rosto(Nuvem.eu); } if (E.ok.lugares && E.ok.visitas) clearTimeout(tempo); redesenha();
   }, morreu);
   db.doc('config/app').onSnapshot(s => { E.cfg = s.exists ? { ...s.data() } : {}; if (!cidade && E.cfg.cidade) trocarCidade(E.cfg.cidade); }, () => {});
   if (volta?.v) { form = { ...volta, novas: [], tiradas: volta.tiradas || [] }; pintarVisita(); recado('Seu rascunho voltou.'); }

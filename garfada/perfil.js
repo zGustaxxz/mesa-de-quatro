@@ -10,7 +10,7 @@ function destaques(rs, fav) { const f = rs.filter(fav).sort(porNota).slice(0, 4)
 const celula = (r, attr, sub, n = r.nota, pos = '') => `<button class="cel" ${attr}>${pos ? `<span class="pos">${pos}</span>` : ''}${prato(r.l.tipo, n, r.foto)}<strong>${h(r.l.nome)}</strong>${n != null ? `<b class="nota">${fmt(n)}</b>` : ''}<small class="mudo">${sub}</small></button>`;
 const quatro = (d, attr, dica = '') => d.rs.length ? `<section class="bloco"><h2>${d.titulo}</h2>${dica}<div class="quatro">${d.rs.map(r => celula(r, attr(r), h(TIPOS[r.l.tipo]?.[1] || ''))).join('')}</div></section>` : '';
 const placar = ns => `<div class="placar">${ns.map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('')}</div>`;
-const cabeca = (uid, nome, desde, ns, acoes) => `<div class="toalha"><div class="comanda cracha"><div class="quem-e">${NUVEM ? rosto(uid) : ''}<div><h2>${h(nome)}</h2>${desde ? `<p class="mudo">No Garfada desde ${desde}</p>` : ''}</div></div>${ns ? placar(ns) : ''}<div class="acoes fina">${acoes}</div></div></div>`;
+const cabeca = (uid, nome, desde, ns, acoes) => { const x = NUVEM ? Nuvem.extraDe(uid) : {}; return `<div class="toalha${x.capa ? ' com-capa' : ''}">${x.capa ? imgFoto(x.capa, 'class="capa" alt=""') : ''}<div class="comanda cracha"><div class="quem-e">${NUVEM ? rosto(uid) : ''}<div><h2>${h(nome)}</h2>${desde ? `<p class="mudo">No Garfada desde ${desde}</p>` : ''}</div></div>${x.bio ? `<p class="bio">${h(x.bio)}</p>` : ''}${ns ? placar(ns) : ''}<div class="acoes fina">${acoes}</div></div></div>`; };
 const desdeQuando = t => { const d = new Date(t || 0); return t ? `${MES[d.getMonth()]} de ${d.getFullYear()}` : ''; };
 function estatisticas(vs, tipoDe) {
   const cats = {}, H = Array(10).fill(0), tipos = {}; for (const [k] of CATS) cats[k] = media(vs.map(v => v.notas?.[k]));
@@ -35,7 +35,7 @@ async function telaPerfil() {
   if (visto.vs) desenhaPerfil(); if (visto.vs && Date.now() - visto.em < 6e4) return;
   try {
     const pega = q => Nuvem.fs.collection(`usuarios/${u}/lugares`).where(q, '==', true).limit(60).get().then(s => s.docs.map(d => d.data()));
-    const [vs, favs, quer] = await Promise.all([Nuvem.visitasDoAmigo(u, q => q.orderBy('data', 'desc').limit(100)), pega('fav'), pega('quero')]);
+    const [vs, favs, quer] = await Promise.all([Nuvem.visitasDoAmigo(u, q => q.orderBy('data', 'desc').limit(100)), pega('fav'), pega('quero'), Nuvem.verExtra(u)]);
     if (!vale()) return; visto = { uid: u, em: Date.now(), vs: vs.filter(v => v.l), favs: favs.map(l => norm(l.nome)), quer }; desenhaPerfil();
   } catch { if (vale() && !visto.vs) el.innerHTML = '<p class="vazio">Não consegui abrir este diário agora. Confira a conexão.</p>'; }
 }
@@ -112,9 +112,9 @@ async function cartazVisita(v, l, op) {
 }
 async function cartazPerfil(op) {
   const F = FORMATOS[op.formato], alto = F.H > 1400, vs = [...E.visitas.values()].filter(v => E.lugares.has(v.lugar)), rs = [...E.lugares.values()].map(resumo).filter(r => r.vs.length), d = destaques(rs, r => r.l.fav), a = alto ? 410 : 170, fim = F.fim + (alto ? 40 : 20);
-  const foto = /^https:\/\/lh[0-9]+\./.test(Nuvem.perfil.foto) ? await new Promise(ok => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = Nuvem.perfil.foto; setTimeout(() => ok(null), 4000); }) : null;
+  const x = Nuvem.extra, capa = x.capa && await esperaFoto(x.capa), foto = x.foto ? await esperaFoto(x.foto) : /^https:\/\/lh[0-9]+\./.test(Nuvem.perfil.foto) ? await new Promise(ok => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = Nuvem.perfil.foto; setTimeout(() => ok(null), 4000); }) : null;
   return tela(F.H, async g => {
-    toldo(g, a); g.fillStyle = COR.pano; g.fill(); const cy = a + 20, r = alto ? 130 : 105; g.fillStyle = '#fff'; g.beginPath(); g.arc(540, cy, r + 14, 0, 7); g.fill(); g.fillStyle = '#17704a'; g.beginPath(); g.arc(540, cy, r, 0, 7); g.fill();
+    g.save(); toldo(g, a); g.fillStyle = COR.pano; g.fill(); if (capa) { const e = Math.max(1080 / capa.naturalWidth, (a + 45) / capa.naturalHeight), w = capa.naturalWidth * e, z = capa.naturalHeight * e; g.clip(); g.imageSmoothingQuality = 'high'; g.drawImage(capa, (1080 - w) / 2, (a + 45 - z) / 2, w, z); } g.restore(); const cy = a + 20, r = alto ? 130 : 105; g.fillStyle = '#fff'; g.beginPath(); g.arc(540, cy, r + 14, 0, 7); g.fill(); g.fillStyle = '#17704a'; g.beginPath(); g.arc(540, cy, r, 0, 7); g.fill();
     if (foto?.naturalWidth) { g.save(); g.clip(); g.drawImage(foto, 540 - r, cy - r, r * 2, r * 2); g.restore(); } else escreve(g, [...Nuvem.perfil.nome][0]?.toUpperCase() || '', 540, cy + r * .36, CAP(r), '#fff', 'center');
     let y = cy + r + (alto ? 110 : 82); g.font = CAP(alto ? 84 : 68); escreve(g, quebra(g, Nuvem.perfil.nome, UTIL, 1)[0], 540, y, g.font, COR.ink, 'center'); y += alto ? 64 : 52;
     escreve(g, `${vs.length} ${plural(vs.length, 'visita', 'visitas')}, ${rs.length} ${plural(rs.length, 'lugar', 'lugares')}, nota média ${fmt(media(vs.map(v => v.geral)))}`, 540, y, DM(400, 36), COR.mudo, 'center');
@@ -159,3 +159,64 @@ document.addEventListener('click', async e => {
   if (d.vista) { const v = vistas[d.vista]; v && folhaVista(v); } else if (d.modo) { modoPerfil = d.modo; desenhaPerfil(); } else if (d.partilha) folhaPartilha(d.partilha);
   else if (d.pede) { e.target.closest('button').disabled = true; try { await Nuvem.convidar(d.pede); recado('Pedido enviado.'); } catch (x) { recado(motivo(x)); telaPerfil(); } }
 });
+
+/* ---------- editar o seu perfil ---------- */
+let ed = null, corte = null; // ed.foto e ed.capa: undefined = como está, null = tirar, { blob, url } = nova
+const MEDIDA = { foto: [640, 640], capa: [1600, 800] };
+const perfilMexido = () => !!ed && (!!corte || ed.foto !== undefined || ed.capa !== undefined || $('#p-nome').value.trim() !== Nuvem.perfil.nome || $('#p-bio').value.trim() !== (Nuvem.extra.bio || ''));
+function folhaPerfil() {
+  ed = {}; corte = null;
+  abrirFolha('perfil', 'Editar perfil', `<div id="p-form"><div id="p-previa"></div><label class="campo">Nome<input id="p-nome" maxlength="60" autocomplete="name" value="${h(Nuvem.perfil.nome)}"></label>
+    <label class="campo">Bio<textarea id="p-bio" maxlength="160" rows="3" placeholder="O que você mais gosta de comer?">${h(Nuvem.extra.bio || '')}</textarea><small class="mudo" id="p-conta"></small></label>
+    <p class="mudo">Seus amigos veem a bio, a foto e a capa. Quem ainda não é amigo vê só o nome${Nuvem.perfil.foto ? ' e a foto da conta Google' : ''}.</p></div><div id="p-corte" hidden></div>`);
+  pintarEdicao();
+}
+function pintarEdicao() {
+  const x = Nuvem.extra, img = (k, c) => ed[k] ? `<img class="${c}" src="${ed[k].url}" alt="">` : ed[k] === undefined && x[k] ? imgFoto(x[k], `class="${c}" alt=""`) : '';
+  const temFoto = ed.foto || ed.foto === undefined && (x.foto || Nuvem.perfil.foto), rst = img('foto', 'rosto') || (ed.foto === undefined ? rosto(Nuvem.eu) : `<span class="rosto">${h([...Nuvem.perfil.nome][0]?.toUpperCase() || '?')}</span>`), temCapa = ed.capa || ed.capa === undefined && x.capa;
+  $('#p-previa').innerHTML = `<div class="p-capa">${img('capa', 'capa')}<div class="acoes fina">${temCapa ? '<button data-tirap="capa">Tirar</button>' : ''}<label class="botao">${temCapa ? 'Trocar capa' : 'Pôr capa'}<input type="file" accept="image/*" data-pimg="capa"></label></div></div><div class="p-foto">${rst}<div class="acoes fina"><label class="botao">${temFoto ? 'Trocar foto' : 'Pôr foto'}<input type="file" accept="image/*" data-pimg="foto"></label>${temFoto ? '<button class="texto" data-tirap="foto">Tirar</button>' : ''}</div></div>`;
+  $('#p-conta').textContent = `${$('#p-bio').value.length} de 160`; pePerfil();
+}
+const pePerfil = () => { $('#folha .pe').innerHTML = corte ? '<button data-faz="larga-corte">Voltar</button><button class="forte" data-faz="usa-corte">Usar assim</button>' : '<button class="forte" data-faz="salvar-perfil">Salvar perfil</button>'; };
+async function abrirCorte(k, arq) {
+  const u = URL.createObjectURL(arq), i = new Image(), e0 = ed; try { i.src = u; await i.decode(); } catch { return recado('Não consegui abrir essa foto.'); } finally { URL.revokeObjectURL(u); }
+  if (ed !== e0 || folha !== 'perfil') return; const e = Math.min(1, 2200 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, i.naturalWidth * e); c.height = Math.max(1, i.naturalHeight * e); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+  const [w, z] = MEDIDA[k]; corte = { k, c, x: .5, y: .5, zoom: 1, dedos: new Map() };
+  $('#p-form').hidden = true; $('#p-corte').hidden = false; $('#p-corte').innerHTML = `<canvas id="quadro" class="${k}" width="${w}" height="${z}" tabindex="0" role="img" aria-label="Arraste para escolher a parte que aparece"></canvas><label class="campo">Aproximar<input id="zoom" type="range" min="1" max="4" step=".01" value="1"></label><p class="mudo">Arraste a imagem para escolher a parte que aparece.</p>`;
+  pePerfil(); riscaCorte(); $('#folha .corpo').scrollTop = 0; ligaQuadro($('#quadro'));
+}
+function riscaCorte() { // o quadro já está no tamanho final: o que se vê é o que fica salvo
+  const q = $('#quadro'), { c } = corte, s = Math.max(q.width / c.width, q.height / c.height) * corte.zoom, mx = q.width / 2 / s / c.width, my = q.height / 2 / s / c.height, g = q.getContext('2d');
+  corte.s = s; corte.x = Math.min(1 - mx, Math.max(mx, corte.x)); corte.y = Math.min(1 - my, Math.max(my, corte.y));
+  g.fillStyle = '#fff'; g.fillRect(0, 0, q.width, q.height); g.imageSmoothingQuality = 'high'; g.drawImage(c, q.width / 2 - corte.x * c.width * s, q.height / 2 - corte.y * c.height * s, c.width * s, c.height * s);
+}
+function ligaQuadro(q) {
+  const anda = (dx, dy) => { corte.x -= dx / corte.s / corte.c.width; corte.y -= dy / corte.s / corte.c.height; riscaCorte(); }, vao = () => { const [a, b] = [...corte.dedos.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
+  q.addEventListener('pointerdown', e => { q.setPointerCapture(e.pointerId); corte.dedos.set(e.pointerId, [e.clientX, e.clientY]); });
+  q.addEventListener('pointermove', e => {
+    const a = corte?.dedos.get(e.pointerId); if (!a) return; const n = corte.dedos.size, r = q.width / q.clientWidth, d0 = n === 2 && vao(); corte.dedos.set(e.pointerId, [e.clientX, e.clientY]);
+    if (n === 2) { corte.zoom = Math.min(4, Math.max(1, corte.zoom * vao() / d0)); $('#zoom').value = corte.zoom; } anda((e.clientX - a[0]) * r / n, (e.clientY - a[1]) * r / n);
+  });
+  for (const t of ['pointerup', 'pointercancel']) q.addEventListener(t, e => corte?.dedos.delete(e.pointerId));
+  q.addEventListener('keydown', e => { const p = { ArrowLeft: [30, 0], ArrowRight: [-30, 0], ArrowUp: [0, 30], ArrowDown: [0, -30] }[e.key]; if (p) { e.preventDefault(); anda(...p); } });
+}
+const largaCorte = () => { corte = null; $('#p-corte').hidden = true; $('#p-corte').innerHTML = ''; $('#p-form').hidden = false; pintarEdicao(); };
+async function salvarPerfil() {
+  const nome = $('#p-nome').value.trim(), bio = $('#p-bio').value.trim().replace(/\n{3,}/g, '\n\n'), velho = Nuvem.extra, b = $('[data-faz=salvar-perfil]'), e = ed; if (!nome) return recado('Falta o nome.');
+  b.disabled = true; b.textContent = 'Salvando…'; const novas = [];
+  try {
+    const n = { nome: 'Perfil', bio, foto: velho.foto || '', capa: velho.capa || '' };
+    for (const k of ['foto', 'capa']) if (e[k]) { n[k] = (await assets.upload(e[k].blob)).id; novas.push(n[k]); } else if (e[k] === null) n[k] = '';
+    await gravar(() => db.doc('lugares/perfil').set(n)); Nuvem.extra = n; novas.length = 0;
+    for (const k of ['foto', 'capa']) if (velho[k] && velho[k] !== n[k]) assets.delete(velho[k]).catch(() => {});
+    const p = { ...Nuvem.perfil, nome, ...(e.foto === null && { foto: '' }) }; if (p.nome !== Nuvem.perfil.nome || p.foto !== Nuvem.perfil.foto) { await Nuvem.escreve(Nuvem.fs.doc('usuarios/' + Nuvem.eu).set(p)); Nuvem.perfil = p; }
+    $('#eu').innerHTML = rosto(Nuvem.eu); if (ed === e && folha === 'perfil') fecharFolha(); if (aba === 'voce') telaVoce(); recado('Perfil salvo.');
+  } catch (x) { novas.forEach(id => assets.delete(id).catch(() => {})); if (b.isConnected) { b.disabled = false; b.textContent = 'Salvar perfil'; } recado(motivo(x)); }
+}
+Object.assign(window.FAZ_NUVEM, {
+  'editar-perfil': folhaPerfil, 'salvar-perfil': salvarPerfil, 'larga-corte': largaCorte,
+  'usa-corte': async () => { const { k } = corte, blob = await emJpeg($('#quadro'), .84); if (!corte) return; ed[k] = { blob, url: URL.createObjectURL(blob) }; largaCorte(); }
+});
+document.addEventListener('change', e => { const k = e.target.dataset?.pimg, f = e.target.files?.[0]; if (k && f) { e.target.value = ''; abrirCorte(k, f); } });
+document.addEventListener('input', e => { if (e.target.id === 'zoom' && corte) { corte.zoom = +e.target.value; riscaCorte(); } else if (e.target.id === 'p-bio') $('#p-conta').textContent = `${e.target.value.length} de 160`; });
+document.addEventListener('click', e => { const k = e.target.closest('[data-tirap]')?.dataset.tirap; if (k && ed) { ed[k] = null; pintarEdicao(); } });

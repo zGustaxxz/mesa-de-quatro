@@ -35,7 +35,7 @@ async function atenderConvite() {
   try { const r = await Nuvem.convidar(c); recado(r === 'pedido' ? `Pedido enviado para ${p.nome}.` : `Você e ${p.nome} são amigos.`); } catch { recado('Não deu para enviar o pedido de amizade.'); }
 }
 const pessoa = u => u === Nuvem.eu ? Nuvem.perfil : Nuvem.perfis.get(u) || { nome: 'Alguém', foto: '' };
-const rosto = u => { const p = pessoa(u); return /^https:\/\/lh[0-9]+\.googleusercontent\.com\//.test(p.foto) ? `<img class="rosto" src="${h(p.foto)}" alt="" referrerpolicy="no-referrer">` : `<span class="rosto" aria-hidden="true">${h([...p.nome][0]?.toUpperCase() || '?')}</span>`; };
+const rosto = u => { const p = pessoa(u), x = Nuvem.extraDe(u).foto; return x ? imgFoto(x, 'class="rosto" alt=""') : /^https:\/\/lh[0-9]+\.googleusercontent\.com\//.test(p.foto) ? `<img class="rosto" src="${h(p.foto)}" alt="" referrerpolicy="no-referrer">` : `<span class="rosto" aria-hidden="true">${h([...p.nome][0]?.toUpperCase() || '?')}</span>`; };
 const pedidosAmizade = () => [...Nuvem.amizades].filter(([, a]) => !a.aceita && a.para === Nuvem.eu);
 const bolinha = () => $('nav a[href="#amigos"]').classList.toggle('novidade', pedidosAmizade().length > 0);
 
@@ -76,7 +76,7 @@ async function amigosAqui(l) {
   const el = $('#amigos-aqui'); if (!el || form?.lugar !== l.id || !rs.length) return;
   el.innerHTML = `<h3>Seus amigos aqui</h3><dl class="barras">${rs.map(vs => { const n = media(vs.map(v => v.geral)); return `<div><dt>${h(pessoa(vs[0].uid).nome.split(' ')[0])}</dt><dd class="trilho"><i style="width:${(n || 0) * 10}%"></i></dd><dd>${fmt(n)}</dd></div>`; }).join('')}</dl>`;
 }
-const telaConta = () => `<div class="google conta"><h2>Sua conta</h2><p>Seus amigos aceitos veem suas visitas, notas, comentários, fotos, valores e com quem você foi. Mais ninguém.</p><label class="campo" style="max-width:320px">Nome<input id="c-nome" maxlength="60" value="${h(Nuvem.perfil.nome)}"></label><div class="acoes"><button data-faz="salvar-nome">Salvar nome</button><button data-faz="sair">Sair</button><button class="texto" data-faz="excluir-conta">Excluir conta</button></div></div>`;
+const telaConta = () => `<div class="google conta"><h2>Sua conta</h2><p>Seus amigos aceitos veem suas visitas, notas, comentários, fotos, valores e com quem você foi. Mais ninguém.</p><div class="acoes"><button data-faz="sair">Sair</button><button class="texto" data-faz="excluir-conta">Excluir conta</button></div></div>`;
 const LINK_CONVITE = () => `${location.origin}${location.pathname}?convite=${Nuvem.eu}`;
 Object.assign(window.FAZ_NUVEM = {}, {
   google: async () => { try { await Nuvem.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); } catch (e) { const el = $('.erro'); if (el) el.textContent = erroEntrada(e); } },
@@ -86,7 +86,6 @@ Object.assign(window.FAZ_NUVEM = {}, {
     mandarLink('Convidar amigos', 'Bora comparar notas de restaurante no Garfada?', LINK_CONVITE(), 'Quem abrir este link e criar a conta manda um pedido para você. É só aceitar.');
   },
   'copiar-link': async () => { const c = $('#link-convite'); try { await navigator.clipboard.writeText(c.value); recado('Link copiado.'); } catch { c.select(); recado('Copie o link selecionado.'); } },
-  'salvar-nome': async () => { const nome = $('#c-nome').value.trim(); if (!nome) return recado('Falta o nome.'); try { const p = { ...Nuvem.perfil, nome }; await Nuvem.escreve(Nuvem.fs.doc('usuarios/' + Nuvem.eu).set(p)); Nuvem.perfil = p; $('#eu').innerHTML = rosto(Nuvem.eu); recado('Nome salvo.'); } catch (e) { recado(motivo(e)); } },
   sair: () => Nuvem.sair(),
   'excluir-conta': () => abrirFolha('excluir', 'Excluir sua conta?', '<p>Apaga de vez suas visitas, lugares, fotos e amizades. Não dá para desfazer.</p>', '<button data-faz="fechar">Voltar</button><button class="forte" data-faz="excluir-tudo">Excluir tudo</button>'),
   'excluir-tudo': async () => {

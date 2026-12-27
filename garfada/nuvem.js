@@ -12,7 +12,7 @@ async function pedirFoto(id) { // id = uid/foto
   } catch { FOTOS.delete(id); }
 }
 const Nuvem = {
-  eu: null, perfil: null, amizades: new Map(), perfis: new Map(),
+  eu: null, perfil: null, extra: {}, extras: new Map(), amizades: new Map(), perfis: new Map(),
   async ligar() {
     const js = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
     await js('firebase-config.js'); const cfg = window.FIREBASE_CONFIG; if (!cfg) throw Object.assign(new Error('config'), { code: 'sem-config' });
@@ -45,10 +45,13 @@ const Nuvem = {
   ouvirAmigos(mudou) {
     this.fs.collection('amizades').where('uids', 'array-contains', this.eu).onSnapshot(async s => {
       this.amizades = new Map(s.docs.map(d => { const x = d.data(); return [x.uids.find(u => u !== this.eu), x]; }));
-      await Promise.all([...this.amizades.keys()].map(u => this.verPerfil(u))); mudou();
+      await Promise.all([...[...this.amizades.keys()].map(u => this.verPerfil(u)), ...this.amigos().map(u => this.verExtra(u))]); mudou();
     }, () => {});
   },
   async verPerfil(u) { if (!this.perfis.has(u)) { const s = await this.fs.doc('usuarios/' + u).get().catch(() => null); if (s?.exists) this.perfis.set(u, s.data()); } return this.perfis.get(u); },
+  // bio, foto e capa ficam em lugares/perfil: só os amigos aceitos leem, como o resto do diário
+  async verExtra(u) { const s = await this.fs.doc(`usuarios/${u}/lugares/perfil`).get().catch(() => null); if (s) this.extras.set(u, s.exists ? s.data() : {}); },
+  extraDe(u) { return (u === this.eu ? this.extra : this.amizades.get(u)?.aceita && this.extras.get(u)) || {}; },
   async convidar(o) {
     const uids = this.par(o), r = this.fs.doc('amizades/' + uids.join('_')), q = await this.fs.collection('amizades').where('uids', 'array-contains', this.eu).get(), ja = q.docs.find(d => d.id === r.id)?.data();
     if (!ja) { await r.set({ de: this.eu, para: o, uids, aceita: false, criado: Date.now() }); return 'pedido'; }
