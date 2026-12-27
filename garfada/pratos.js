@@ -39,7 +39,7 @@ function prato(tipo, nota, foto) {
   return `<div class="prato"><svg viewBox="0 0 100 100" role="img" aria-label="${alt}${nota ? ', nota ' + fmt(nota) : ''}">
     <circle cx="50" cy="51.500" r="49" fill="#0002"/><circle cx="50" cy="50" r="49" fill="#fff"/><circle cx="50" cy="50" r="46" fill="none" stroke="#f3dbd6" stroke-width="5"/>
     ${v ? `<circle cx="50" cy="50" r="46" fill="none" stroke="#d4261c" stroke-width="5" stroke-dasharray="${C * v / 10} ${C}" transform="rotate(-90 50 50)"/>` : ''}
-    <circle cx="50" cy="50" r="37" fill="#fdf4f1"/><circle cx="50" cy="50" r="33.500" fill="#fff"/>${foto ? '' : PRATOS[(TIPOS[tipo] || TIPOS[PF])[0]]}</svg>${foto ? `<img src="/_blob/${encodeURIComponent(foto)}" alt="" loading="lazy">` : ''}</div>`;
+    <circle cx="50" cy="50" r="37" fill="#fdf4f1"/><circle cx="50" cy="50" r="33.500" fill="#fff"/>${foto ? '' : PRATOS[(TIPOS[tipo] || TIPOS[PF])[0]]}</svg>${foto ? imgFoto(foto) : ''}</div>`;
 }
 const GARFO = '<svg viewBox="0 0 16 100" aria-hidden="true"><path d="M2 2v24q0 8 4 9l-1.500 58q0 5 3.500 5t3.500-5L10 35q4-1 4-9V2h-2v21h-2.500V2h-3v21H4V2z" fill="#fff"/></svg>';
 const FACA = '<svg viewBox="0 0 13 100" aria-hidden="true"><path d="M3 2q9 8 9 34 0 14-4 17l1 40q0 5-3 5t-3-5z" fill="#fff"/></svg>';

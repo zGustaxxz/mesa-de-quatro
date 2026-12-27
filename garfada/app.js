@@ -19,12 +19,16 @@ function resumo(l) {
 }
 const espera = ms => new Promise(r => setTimeout(r, ms));
 async function gravar(f) { // uma nova tentativa quando a falha é passageira
-  for (let t = 0; ; t++) try { return await f(); } catch (e) { if (t > 3 || !/unavailable|resource_exhausted/.test(e?.code)) throw e; await espera(700 * 2 ** t + Math.random() * 400); }
+  for (let t = 0; ; t++) try { return await f(); } catch (e) { if (t > 3 || !/unavailable|resource.exhausted/.test(e?.code)) throw e; await espera(700 * 2 ** t + Math.random() * 400); }
 }
-const salvar = (col, id, { id: _, ...d }) => gravar(() => db.doc(`${col}/${id}`).set(JSON.parse(JSON.stringify(d))));
+async function salvar(col, id, { id: _, ...d }) {
+  if (NUVEM && col === 'visitas') { const l = E.lugares.get(d.lugar); if (l) { d.l = resumoLugar(l); d.ch = norm(l.nome); } } // o feed dos amigos lê só a visita
+  d = JSON.parse(JSON.stringify(d)); await gravar(() => db.doc(`${col}/${id}`).set(d)); if (col === 'lugares') E.lugares.set(id, { ...d, id });
+}
+const resumoLugar = ({ nome, end, lat, lng, tipo, maps }) => ({ nome, end: end || '', lat: lat ?? null, lng: lng ?? null, tipo: tipo ?? PF, maps: maps || '' });
 const apagar = (col, id) => gravar(() => db.doc(`${col}/${id}`).delete());
 const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-const motivo = e => e?.code === 'quota_exceeded' ? 'O espaço do diário acabou.' : e?.code === 'invalid_argument' ? 'Você não tem permissão para editar este diário.' : 'Não deu para salvar agora. Tente de novo.';
+const motivo = e => e?.code === 'quota_exceeded' ? 'O espaço do diário acabou.' : /invalid_argument|permission-denied/.test(e?.code) ? 'Você não tem permissão para editar este diário.' : 'Não deu para salvar agora. Tente de novo.';
 let relogio;
 function recado(t, acao, f) {
   clearTimeout(relogio); const r = $('#recado'); r.innerHTML = `<span>${h(t)}</span>${acao ? `<button type="button">${h(acao)}</button>` : ''}`; r.hidden = false;
@@ -72,7 +76,7 @@ function telaVoce() {
     <div class="google"><h2>Google Maps</h2><p>Traga suas avaliações, listas salvas e a linha do tempo, que mostra os lugares onde você parou. Depois leve suas notas de volta como um mapa seu.</p>
     <div class="acoes">${podeEditar ? '<button class="forte" data-faz="importar">Trazer do Google Maps</button>' : ''}${baixa && vs.length ? '<button data-faz="exportar">Levar notas para o Google Maps</button>' : ''}</div>
     ${baixa && vs.length ? '<details><summary>Como abrir as notas no Google Maps</summary><ol><li>Baixe o arquivo no botão acima.</li><li>No computador, abra <a href="https://www.google.com/mymaps" target="_blank" rel="noopener">google.com/mymaps</a>, crie um mapa e toque em Importar.</li><li>Escolha Latitude e Longitude como posição e Nome como título.</li><li>O mapa fica na sua conta e abre também no app do Google Maps, entre os seus mapas.</li></ol></details>' : ''}</div>
-    ${podeEditar ? `<label class="campo" style="max-width:320px">Sua cidade<select id="cidade-voce">${opcoesCidade()}</select></label>` : ''}</div>`;
+    ${podeEditar ? `<label class="campo" style="max-width:320px">Sua cidade<select id="cidade-voce">${opcoesCidade()}</select></label>` : ''}${NUVEM ? telaConta() : ''}</div>`;
 }
 const opcoesCidade = () => `<option value="">Escolha</option>` + CIDADES.map(([id, n]) => `<option value="${id}"${id === cidade ? ' selected' : ''}>${n}</option>`).join('');
 async function trocarCidade(id, guardar) {
@@ -115,7 +119,7 @@ function cartao(l) {
 
 /* ---------- folhas ---------- */
 function abrirFolha(nome, titulo, corpo, pe = '') {
-  folha = nome; const d = $('#folha'); $('#recado').hidden = true;
+  folha = nome; const d = $('#folha'), av = $('#recado'); av.hidden = true; document.body.append(av);
   d.innerHTML = `<div class="topo"><h2 id="folha-titulo">${h(titulo)}</h2><button class="fechar" data-faz="fechar" aria-label="Fechar">×</button></div><div class="corpo">${corpo}</div><div class="pe">${pe}</div>`;
   if (!d.open) d.showModal();
 }
@@ -129,7 +133,7 @@ function tentarFechar() {
 $('#folha').addEventListener('cancel', e => { e.preventDefault(); tentarFechar(); });
 
 function folhaBusca(q = '') {
-  abrirFolha('busca', 'Onde você comeu?', `<input id="busca" type="search" autocomplete="off" placeholder="Nome, rua ou link do Google Maps" aria-label="Nome, rua ou link do Google Maps" value="${h(q)}"><label class="campo">Cidade<select id="cidade-busca">${opcoesCidade()}</select></label><div class="achados" id="achados"></div>`);
+  abrirFolha('busca', 'Onde você comeu?', `<input id="busca" type="search" autocomplete="off" placeholder="Nome, rua ou link do Google Maps" aria-label="Nome, rua ou link do Google Maps" value="${h(q)}"><label class="campo">Cidade<select id="cidade-busca">${opcoesCidade()}</select></label>${NUVEM ? '<button data-faz="perto">Restaurantes perto de mim</button>' : ''}<div class="achados" id="achados"></div>`);
   $('#busca').focus(); buscar();
 }
 let achados = [];
@@ -176,12 +180,12 @@ function darNota(k, n) {
 }
 function pintarFotos() {
   const el = $('#fotos'); if (!el) return; const n = form.v.fotos.length + form.novas.length;
-  el.innerHTML = form.v.fotos.map((f, i) => `<button type="button" class="tira" data-tira="${i}" aria-label="Tirar foto"><img src="/_blob/${encodeURIComponent(f)}" alt=""></button>`).join('') + form.novas.map((f, i) => `<button type="button" class="tira" data-tira-nova="${i}" aria-label="Tirar foto"><img src="${f.url}" alt=""></button>`).join('') + (n < 6 ? '<label class="mais">Pôr foto<input id="f-foto" type="file" accept="image/*" multiple></label>' : '');
+  el.innerHTML = form.v.fotos.map((f, i) => `<button type="button" class="tira" data-tira="${i}" aria-label="Tirar foto">${imgFoto(f)}</button>`).join('') + form.novas.map((f, i) => `<button type="button" class="tira" data-tira-nova="${i}" aria-label="Tirar foto"><img src="${f.url}" alt=""></button>`).join('') + (n < 6 ? '<label class="mais">Pôr foto<input id="f-foto" type="file" accept="image/*" multiple></label>' : '');
 }
 async function encolher(f) {
   const u = URL.createObjectURL(f), i = new Image(); try { i.src = u; await i.decode(); } finally { URL.revokeObjectURL(u); }
-  const e = Math.min(1, 1400 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = i.naturalWidth * e; c.height = i.naturalHeight * e; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
-  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('foto')), 'image/jpeg', .84));
+  const e = Math.min(1, (NUVEM ? 1000 : 1400) / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = i.naturalWidth * e; c.height = i.naturalHeight * e; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('foto')), 'image/jpeg', NUVEM ? .72 : .84));
 }
 async function garantirLugar(l, extra = {}) {
   if (l.id && E.lugares.has(l.id)) { if (Object.keys(extra).some(k => l[k] !== extra[k])) await salvar('lugares', l.id, { ...E.lugares.get(l.id), ...extra }); return l.id; }
@@ -190,24 +194,25 @@ async function garantirLugar(l, extra = {}) {
 async function salvarVisita() {
   const b = $('#salvar'), f = form, v = f.v; if (b.disabled) return;
   if (geralDe() == null && !v.texto && !v.prato && !f.novas.length && !v.fotos.length) return recado('Dê pelo menos uma nota.');
-  b.disabled = true; b.textContent = 'Salvando…';
+  const geral = geralDe(); b.disabled = true; b.textContent = 'Salvando…';
   try {
     while (f.novas.length) { const r = await assets.upload(f.novas[0].blob); URL.revokeObjectURL(f.novas[0].url); v.fotos.push(r.id); f.novas.shift(); }
     f.l.id = v.lugar = await garantirLugar(f.l, { quero: false });
     const id = v.id || novoId(); if (!v.id && !f.dataMexida) v.data = hoje();
-    await salvar('visitas', id, { ...v, geral: geralDe(), criado: v.criado || Date.now() });
+    await salvar('visitas', id, { ...v, geral, criado: v.criado || Date.now() });
     f.tiradas.forEach(x => assets.delete(x).catch(() => {}));
     if (form === f) fecharFolha(); recado('Visita salva.');
-  } catch (e) { b.disabled = false; b.textContent = 'Salvar visita'; pintarFotos(); recado(e?.code ? motivo(e) : 'Não deu para salvar. Tente de novo.'); }
+  } catch (e) { b.disabled = false; b.textContent = 'Salvar visita'; if (form === f) pintarFotos(); recado(e?.code ? motivo(e) : 'Não deu para salvar. Tente de novo.'); }
 }
 function folhaLugar(id) {
   const l = E.lugares.get(id); if (!l) return fecharFolha(); const r = resumo(l), fotos = r.vs.flatMap(v => v.fotos || []);
   abrirFolha('lugar', l.nome, `<div class="ficha">${prato(l.tipo, r.nota, r.foto)}<div><div class="linha-nota"><b class="nota">${fmt(r.nota)}</b><span class="mudo">${r.vs.length ? (r.vs.length > 1 ? `média de ${r.vs.length} visitas` : 'nota geral') : 'ainda não visitado'}</span></div><p class="mudo">${h([TIPOS[l.tipo]?.[1], l.end].filter(Boolean).join(', '))}</p></div></div>
     ${Object.values(r.cats).some(x => x != null) ? barras(r.cats) : ''}
     <div class="acoes"><a class="botao" target="_blank" rel="noopener" href="${h(linkMaps(l))}">Abrir no Google Maps</a>${l.lat != null ? '<button data-faz="ver-mapa">Ver no mapa</button>' : ''}${podeEditar ? `<button data-faz="quero-lugar">${l.quero ? 'Tirar de quero ir' : 'Quero ir'}</button><button data-faz="editar-lugar">Editar lugar</button>` : ''}</div>
-    ${fotos.length ? `<div class="album">${fotos.map(f => `<img src="/_blob/${encodeURIComponent(f)}" alt="Foto em ${h(l.nome)}" loading="lazy">`).join('')}</div>` : ''}
+    <div id="amigos-aqui"></div>
+    ${fotos.length ? `<div class="album">${fotos.map(f => `${imgFoto(f, `alt="Foto em ${h(l.nome)}"`)}`).join('')}</div>` : ''}
     ${r.vs.map(v => `<div class="visita"><div class="linha-nota"><b class="nota" style="font-size:30px">${fmt(v.geral)}</b><strong>${h(dataLonga(v.data))}</strong></div>${v.prato ? `<p><strong>Pediu:</strong> ${h(v.prato)}</p>` : ''}${v.texto ? `<p class="texto-livre">${h(v.texto)}</p>` : ''}${r.vs.length > 1 ? barras(v.notas || {}) : ''}<p class="mudo">${h([v.valor != null && reais(v.valor) + ' por pessoa', v.com && 'com ' + v.com].filter(Boolean).join(', '))}</p>${podeEditar ? `<div class="acoes"><button data-edita="${h(v.id)}">${v.geral == null ? 'Dar nota' : 'Editar visita'}</button></div>` : ''}</div>`).join('')}`,
-    podeEditar ? '<button class="forte" data-faz="visita-lugar">Registrar visita</button>' : ''); form = { lugar: id };
+    podeEditar ? '<button class="forte" data-faz="visita-lugar">Registrar visita</button>' : ''); form = { lugar: id }; if (NUVEM) amigosAqui(l);
 }
 function folhaEditar(l, depois) {
   mini?.remove(); mini = null; const c = (l.lat != null && cidadeDe(l.lat, l.lng)) || cidade, tem = l.lat != null;
@@ -224,7 +229,7 @@ async function salvarLugar() {
   if (m && !g?.maps) return recado('Esse link não parece ser do Google Maps.');
   const novoLink = g?.maps !== f.e.maps && g?.lat != null, l = { ...f.e, nome, tipo: +$('#e-tipo').value, end: $('#e-end').value.trim(), maps: g?.maps || '', lat: novoLink ? g.lat : f.pos ? +f.pos[0].toFixed(6) : null, lng: novoLink ? g.lng : f.pos ? +f.pos[1].toFixed(6) : null };
   if (f.depois) { mini?.remove(); mini = null; return f.depois(l); }
-  try { await salvar('lugares', l.id, l); mini?.remove(); mini = null; E.lugares.set(l.id, l); folhaLugar(l.id); recado('Lugar salvo.'); } catch (e) { recado(motivo(e)); }
+  try { await salvar('lugares', l.id, l); mini?.remove(); mini = null; if (NUVEM) for (const v of visitasDe(l.id)) await salvar('visitas', v.id, v); folhaLugar(l.id); recado('Lugar salvo.'); } catch (e) { recado(motivo(e)); }
 }
 async function apagarComVolta(ls, vs, msg) {
   fecharFolha(); try { for (const v of vs) await apagar('visitas', v.id); for (const l of ls) await apagar('lugares', l.id); } catch (e) { return recado(motivo(e)); }
@@ -293,6 +298,7 @@ const FAZ = {
   criar: () => folhaEditar({ nome: $('#busca').value.trim(), tipo: PF, end: '', maps: '' }, l => folhaVisita(l)),
   'marca-todos': () => { trazidos.forEach(i => i.on = true); pintarTrazidos(); }, 'marca-nenhum': () => { trazidos.forEach(i => i.on = false); pintarTrazidos(); }, 'mais-trazidos': () => { trazidos.vis += 80; pintarTrazidos(); }
 };
+Object.assign(FAZ, window.FAZ_NUVEM);
 document.addEventListener('click', e => {
   const t = e.target.closest('button,[data-faz]'); if (!t || t.disabled) return; const d = t.dataset;
   if (t.id === 'novo') { if (db) folhaBusca(); else recado('O diário ainda não abriu.'); }
@@ -324,14 +330,15 @@ document.addEventListener('change', async e => {
 });
 
 /* ---------- início ---------- */
-const TELAS = { diario: telaDiario, lugares: telaLugares, mapa: telaMapa, voce: telaVoce };
-function ir(a) { aba = TELAS[a] ? a : 'diario'; for (const k in TELAS) $('#v-' + k).hidden = k !== aba; $$('nav a').forEach(x => x.hash === '#' + aba ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')); TELAS[aba](); }
+const TELAS = { diario: telaDiario, lugares: telaLugares, mapa: telaMapa, voce: telaVoce, ...(NUVEM && { amigos: () => telaAmigos() }) };
+function ir(a) { aba = TELAS[a] && !document.body.classList.contains('fora') ? a : 'diario'; for (const k in TELAS) $('#v-' + k).hidden = k !== aba; $$('nav a, #eu').forEach(x => x.hash === '#' + aba ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')); TELAS[aba](); }
 addEventListener('hashchange', () => { ir(location.hash.slice(1)); $('main').scrollTop = 0; });
-let pede; const redesenha = () => { cancelAnimationFrame(pede); pede = requestAnimationFrame(() => { TELAS[aba](); if (sel?.id && !$('#cartao').hidden) cartao(E.lugares.get(sel.id)); }); };
+let pede; const redesenha = () => { cancelAnimationFrame(pede); pede = requestAnimationFrame(() => { if (aba !== 'amigos') TELAS[aba](); if (sel?.id && !$('#cartao').hidden) cartao(E.lugares.get(sel.id)); }); };
 const semDados = t => { if (!E.ok.lugares || !E.ok.visitas) $('#v-diario').innerHTML = `<p class="vazio">${t}</p>`; };
 async function abrir(volta) {
+  if (NUVEM && !await portaria()) return;
   ir(location.hash.slice(1));
-  const claude = window.claude, usa = n => claude?.use ? claude.use(n).catch(() => null) : null, tempo = setTimeout(() => semDados('O diário está demorando para responder. Ele abre assim que a conexão voltar.'), 10000);
+  const claude = window.claude, usa = n => NUVEM ? Nuvem.usa(n) : claude?.use ? claude.use(n).catch(() => null) : null, tempo = setTimeout(() => semDados('O diário está demorando para responder. Ele abre assim que a conexão voltar.'), 10000);
   const [d, u, a, b] = await Promise.all([usa('db'), usa('user'), usa('assets'), usa('downloads')]); db = d; assets = a; baixa = b;
   if (!db) { clearTimeout(tempo); $('#novo').hidden = true; return semDados('Entre na sua conta do Claude para abrir o diário.'); }
   podeEditar = (await u?.canEdit?.()) ?? true; $('#novo').hidden = !podeEditar;
