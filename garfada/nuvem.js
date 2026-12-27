@@ -72,6 +72,7 @@ const Nuvem = {
   async sair() { guarda('garfada-limpar', '1'); await this.auth.signOut(); location.replace(location.pathname); },
   async excluir() {
     const u = this.auth.currentUser, apaga = async q => { for (;;) { const s = await q.limit(200).get({ source: 'server' }); if (s.empty) return; const b = this.fs.batch(); s.docs.forEach(d => b.delete(d.ref)); await b.commit(); if (s.size < 200) return; } };
-    await Promise.all([...['visitas', 'lugares', 'fotos', 'config'].map(c => apaga(this.fs.collection(`usuarios/${this.eu}/${c}`))), apaga(this.fs.collection('amizades').where('uids', 'array-contains', this.eu))]); await this.fs.doc('usuarios/' + this.eu).delete(); await u.delete(); await this.sair();
+    await apagarMinhasFalas().catch(() => {});
+    await Promise.all([...['visitas', 'lugares', 'fotos', 'config', ...(Falas.on ? ['comentarios'] : [])].map(c => apaga(this.fs.collection(`usuarios/${this.eu}/${c}`))), apaga(this.fs.collection('amizades').where('uids', 'array-contains', this.eu))]); await this.fs.doc('usuarios/' + this.eu).delete(); await u.delete(); await this.sair();
   }
 };

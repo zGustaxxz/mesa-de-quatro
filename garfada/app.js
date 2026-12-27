@@ -241,7 +241,7 @@ function folhaLugar(id) {
     <div class="acoes"><a class="botao" target="_blank" rel="noopener" href="${h(linkMaps(l))}">Abrir no Google Maps</a>${l.lat != null ? '<button data-faz="ver-mapa">Ver no mapa</button>' : ''}${podeEditar ? `<button data-faz="quero-lugar">${l.quero ? 'Tirar de quero ir' : 'Quero ir'}</button>${r.vs.length ? `<button data-faz="fav-lugar" aria-pressed="${!!l.fav}">${l.fav ? '★ Favorito' : '☆ Favoritar'}</button>` : ''}<button data-faz="editar-lugar">Editar lugar</button>` : ''}</div>
     ${fichas(bomDe(r.vs))}<div id="amigos-aqui"></div>
     ${fotos.length ? `<div class="album">${fotos.map(f => `${imgFoto(f, `alt="Foto em ${h(l.nome)}"`)}`).join('')}</div>` : ''}
-    ${r.vs.map(v => `<div class="visita"><div class="linha-nota"><b class="nota" style="font-size:30px">${fmt(v.geral)}</b><strong>${h(dataLonga(v.data))}</strong></div>${v.prato ? `<p><strong>Pediu:</strong> ${h(v.prato)}</p>` : ''}${v.texto ? `<p class="texto-livre">${h(v.texto)}</p>` : ''}${r.vs.length > 1 ? barras(v.notas || {}) : ''}<p class="mudo">${h([v.valor != null && reais(v.valor) + ' por pessoa', v.com && 'com ' + v.com].filter(Boolean).join(', '))}</p>${NUVEM && curtidores(v.id) ? `<p class="mudo curtidores">${curtidores(v.id)}</p>` : ''}${podeEditar ? `<div class="acoes"><button data-edita="${h(v.id)}">${v.geral == null ? 'Dar nota' : 'Editar visita'}</button>${NUVEM ? `<button data-partilha="${h(v.id)}">Compartilhar</button>` : ''}</div>` : ''}</div>`).join('')}`,
+    ${r.vs.map(v => `<div class="visita"><div class="linha-nota"><b class="nota" style="font-size:30px">${fmt(v.geral)}</b><strong>${h(dataLonga(v.data))}</strong></div>${v.prato ? `<p><strong>Pediu:</strong> ${h(v.prato)}</p>` : ''}${v.texto ? `<p class="texto-livre">${h(v.texto)}</p>` : ''}${r.vs.length > 1 ? barras(v.notas || {}) : ''}<p class="mudo">${h([v.valor != null && reais(v.valor) + ' por pessoa', v.com && 'com ' + v.com].filter(Boolean).join(', '))}</p>${NUVEM && curtidores(v.id) ? `<p class="mudo curtidores">${curtidores(v.id)}</p>` : ''}${podeEditar ? `<div class="acoes"><button data-edita="${h(v.id)}">${v.geral == null ? 'Dar nota' : 'Editar visita'}</button>${NUVEM ? `<button data-partilha="${h(v.id)}">Compartilhar</button>${botaoFalar(Nuvem.eu, v.id)}` : ''}</div>` : ''}</div>`).join('')}`,
     podeEditar ? '<button class="forte" data-faz="visita-lugar">Registrar visita</button>' : ''); form = { lugar: id }; if (NUVEM) amigosAqui(l);
 }
 function folhaEditar(l, depois) {
@@ -266,7 +266,7 @@ async function salvarLugar() {
 async function apagarComVolta(ls, vs, msg) {
   fecharFolha(); try { for (const v of vs) await apagar('visitas', v.id); for (const l of ls) await apagar('lugares', l.id); } catch (e) { return recado(motivo(e)); }
   const fim = setTimeout(() => vs.flatMap(v => v.fotos || []).forEach(f => assets?.delete(f).catch(() => {})), 9000);
-  recado(msg, 'Desfazer', async () => { clearTimeout(fim); try { for (const l of ls) await salvar('lugares', l.id, l); for (const v of vs) await salvar('visitas', v.id, v); } catch (e) { recado(motivo(e)); } });
+  limparFalas(vs); recado(msg, 'Desfazer', async () => { clearTimeout(fim); try { for (const l of ls) await salvar('lugares', l.id, l); for (const v of vs) await salvar('visitas', v.id, v); } catch (e) { recado(motivo(e)); } });
 }
 
 /* ---------- Google: trazer e levar ---------- */

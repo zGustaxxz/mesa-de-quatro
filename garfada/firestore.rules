@@ -38,6 +38,15 @@ service cloud.firestore {
         allow delete: if dono(uid);
         allow create: if dono(uid) && request.resource.data.keys().hasOnly(['b', 'criado']) && request.resource.data.b is bytes && request.resource.data.b.size() < 900000;
       }
+      // v = visita comentada. Quem lê o diário lê os comentários; apaga quem escreveu ou o dono do diário
+      match /comentarios/{id} {
+        allow read: if le(uid);
+        allow create: if le(uid) && request.resource.data.keys().hasOnly(['v', 'de', 't', 'criado']) && request.resource.data.de == eu()
+          && request.resource.data.t is string && request.resource.data.t.size() > 0 && request.resource.data.t.size() <= 500
+          && request.resource.data.criado is int && request.resource.data.criado <= request.time.toMillis() + 300000
+          && request.resource.data.v is string && request.resource.data.v.matches('[A-Za-z0-9]{6,40}') && exists(/databases/$(db)/documents/usuarios/$(uid)/visitas/$(request.resource.data.v));
+        allow delete: if logado() && (eu() == uid || resource.data.de == eu());
+      }
     }
 
     match /amizades/{id} {

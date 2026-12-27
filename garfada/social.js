@@ -21,8 +21,8 @@ async function curtir(id) {
 const recebidas = () => Nuvem.amigos().flatMap(u => Object.entries(Nuvem.extraDe(u).curtidas || {}).filter(([id]) => E.visitas.has(id)).map(([id, t]) => ({ u, v: E.visitas.get(id), t }))).filter(x => E.lugares.has(x.v.lugar)).sort((a, b) => b.t - a.t);
 const naoVistas = () => { const t = +guarda('garfada-visto') || 0; return recebidas().filter(x => x.t > t).length; };
 function atividade() {
-  const r = recebidas().filter(x => Date.now() - x.t < 2592e6).slice(0, 4); guarda('garfada-visto', String(Date.now())); setTimeout(bolinha);
-  return r.length ? `<section class="bloco"><h2>Atividade</h2>${r.map(x => `<button class="ativ" data-lugar="${h(x.v.lugar)}">${rosto(x.u)}<span><strong>${h(primeiro(x.u))}</strong> curtiu sua visita a ${h(E.lugares.get(x.v.lugar).nome)} <small class="mudo">${faz(x.t)}</small></span></button>`).join('')}</section>` : '';
+  const r = [...recebidas(), ...Falas.minhas.filter(c => c.de !== Nuvem.eu && E.lugares.has(E.visitas.get(c.v)?.lugar)).map(c => ({ u: c.de, v: E.visitas.get(c.v), t: c.criado, fala: c.t }))].filter(x => Date.now() - x.t < 2592e6).sort((a, b) => b.t - a.t).slice(0, 5); guarda('garfada-visto', String(Date.now())); setTimeout(bolinha);
+  return r.length ? `<section class="bloco"><h2>Atividade</h2>${r.map(x => `<button class="ativ" ${x.fala ? `data-conversa="${h(Nuvem.eu)}/${h(x.v.id)}"` : `data-lugar="${h(x.v.lugar)}"`}>${rosto(x.u)}<span><strong>${h(primeiro(x.u))}</strong> ${x.fala ? 'comentou' : 'curtiu'} sua visita a ${h(E.lugares.get(x.v.lugar).nome)}${x.fala ? `: “${h(x.fala.length > 80 ? x.fala.slice(0, 80) + '…' : x.fala)}”` : ''} <small class="mudo">${faz(x.t)}</small></span></button>`).join('')}</section>` : '';
 }
 
 /* ---------- gosto parecido ---------- */

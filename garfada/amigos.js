@@ -27,7 +27,7 @@ async function portaria() {
   Nuvem.pedirEntrada = () => { if (!$('#entrada')) telaEntrada(); };
   const u = await Nuvem.entrou(); $('#v-diario').innerHTML = '<p class="vazio">Abrindo seu diário…</p>';
   try { await Nuvem.preparar(u, nomeNovo); } catch { $('#v-diario').innerHTML = '<p class="vazio">Não consegui abrir sua conta. Confira a conexão e recarregue a página.</p>'; return false; }
-  document.body.classList.remove('fora'); $('#eu').innerHTML = rosto(Nuvem.eu); Nuvem.ouvirAmigos(() => { Nuvem.ouvirExtras?.(() => { bolinha(); if (aba === 'amigos' && !folha) telaAmigos(); }); feed.em = 0; visto.em = 0; bolinha(); if (aba === 'amigos') telaAmigos(); else if (aba === 'perfil') telaPerfil(); }); atenderConvite(); return true;
+  document.body.classList.remove('fora'); $('#eu').innerHTML = rosto(Nuvem.eu); Nuvem.ouvirAmigos(() => { Nuvem.ouvirExtras?.(() => { bolinha(); if (aba === 'amigos' && !folha) telaAmigos(); }); feed.em = 0; visto.em = 0; bolinha(); if (aba === 'amigos') telaAmigos(); else if (aba === 'perfil') telaPerfil(); }); ouvirFalas(); atenderConvite(); return true;
 }
 async function atenderConvite() {
   const c = guarda('garfada-convite'); if (!c) return; guarda('garfada-convite', null); if (c === Nuvem.eu) return;
@@ -37,7 +37,7 @@ async function atenderConvite() {
 const pessoa = u => u === Nuvem.eu ? Nuvem.perfil : Nuvem.perfis.get(u) || { nome: 'Alguém', foto: '' };
 const rosto = u => { const p = pessoa(u), x = Nuvem.extraDe(u).foto; return x ? imgFoto(x, 'class="rosto" alt=""') : /^https:\/\/lh[0-9]+\.googleusercontent\.com\//.test(p.foto) ? `<img class="rosto" src="${h(p.foto)}" alt="" referrerpolicy="no-referrer">` : `<span class="rosto" aria-hidden="true">${h([...p.nome][0]?.toUpperCase() || '?')}</span>`; };
 const pedidosAmizade = () => [...Nuvem.amizades].filter(([, a]) => !a.aceita && a.para === Nuvem.eu);
-const bolinha = () => $('nav a[href="#amigos"]').classList.toggle('novidade', pedidosAmizade().length + naoVistas() > 0);
+const bolinha = () => $('nav a[href="#amigos"]').classList.toggle('novidade', pedidosAmizade().length + naoVistas() + falasNovas() > 0);
 
 let feed = Object.assign([], { em: 0 }), vistas = [];
 const notinhas = n => { const c = CATS.filter(([k]) => n[k] != null); return c.length ? `<ul class="notinhas">${c.map(([k, t]) => `<li>${t} <b>${fmt(n[k])}</b></li>`).join('')}</ul>` : ''; };
@@ -45,12 +45,12 @@ const notinhas = n => { const c = CATS.filter(([k]) => n[k] != null); return c.l
 const cartaoVisita = (v, quem) => { const k = vistas.push(v) - 1, l = v.l || {}, dia = v.data != null ? `<small class="mudo">${h(dataLonga(v.data))}</small>` : ''; return `<article class="visita amiga">${quem ? `<button class="quem" data-amigo="${h(v.uid)}">${rosto(v.uid)}<span><strong>${h(pessoa(v.uid).nome)}</strong>${dia}</span></button>` : ''}
   <div class="ficha">${prato(l.tipo, v.geral, v.fotos?.[0])}<div><h3>${h(l.nome)}</h3><small class="mudo">${h(lugarCidade(l))}</small>${quem ? '' : dia}</div>${v.geral != null ? `<b class="nota">${fmt(v.geral)}</b>` : ''}</div>
   ${v.prato ? `<p><strong>Pediu:</strong> ${h(v.prato)}</p>` : ''}${v.texto ? `<p class="texto-livre">${h(v.texto)}</p>` : ''}${notinhas(v.notas || {})}${v.fotos?.length > 1 ? `<div class="album">${v.fotos.map(f => imgFoto(f)).join('')}</div>` : ''}${fichas(bomDe([v]))}
-  ${v.id && v.uid ? `<p class="mudo curtidores" data-curtidores="${h(v.id)}">${curtidores(v.id)}</p>` : ''}
-  <div class="acoes fina">${v.id && v.uid ? botaoCurtir(v.id) : ''}<button data-quero="${k}">Quero ir</button><button data-fui="${k}">Também fui</button><a class="botao" target="_blank" rel="noopener" href="${h(linkMaps(l))}">Maps</a></div></article>`; };
+  ${v.id && v.uid ? `<p class="mudo curtidores" data-curtidores="${h(v.id)}">${curtidores(v.id)}</p>${ultimasFalas(v.uid, v.id)}` : ''}
+  <div class="acoes fina">${v.id && v.uid ? botaoCurtir(v.id) + botaoFalar(v.uid, v.id) : ''}<button data-quero="${k}">Quero ir</button><button data-fui="${k}">Também fui</button><a class="botao" target="_blank" rel="noopener" href="${h(linkMaps(l))}">Maps</a></div></article>`; };
 let buscando; // uma busca por vez, válida por dois minutos
 function trazerFeed() {
   if (feed.em && Date.now() - feed.em < 12e4) return Promise.resolve(feed);
-  return buscando ||= Promise.all(Nuvem.amigos().map(u => Nuvem.visitasDoAmigo(u, q => q.orderBy('data', 'desc').limit(25)).catch(() => []))).then(rs => feed = Object.assign(rs.flat().filter(v => v.l).sort(porData), { em: Date.now() })).finally(() => buscando = null);
+  return buscando ||= trazerFalas(Nuvem.amigos()).then(() => Promise.all(Nuvem.amigos().map(u => Nuvem.visitasDoAmigo(u, q => q.orderBy('data', 'desc').limit(25)).catch(() => [])))).then(rs => feed = Object.assign(rs.flat().filter(v => v.l).sort(porData), { em: Date.now() })).finally(() => buscando = null);
 }
 // lugares que os amigos avaliaram, com a nota de cada um
 const dosAmigos = () => agrupar(feed).filter(r => r.nota != null).map(r => { const q = new Map(); r.vs.forEach(v => { if (v.geral != null && !q.has(v.uid)) q.set(v.uid, v.geral); }); return { ...r, nota: media([...q.values()]), dito: [...q].map(([u, n]) => `${pessoa(u).nome.split(' ')[0]} deu ${fmt(n)}`).join(', ') }; });
