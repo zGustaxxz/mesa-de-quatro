@@ -137,7 +137,7 @@ async function montar() {
   p.arq = new File([b], `garfada-${p.op.formato}.jpg`, { type: 'image/jpeg' }); p.url && URL.revokeObjectURL(p.url); p.url = URL.createObjectURL(b);
   p.texto = p.v ? `${p.l.nome}${p.v.geral != null ? `: nota ${fmt(p.v.geral)}` : ''} no meu Garfada.` : 'Meu diário de restaurantes no Garfada.';
   $('#previa').innerHTML = `<img src="${p.url}" alt="${h(p.texto)}">`; const pode = navigator.canShare?.({ files: [p.arq] });
-  $('#dica-partilha').textContent = st ? `${pode ? 'Na janela que abrir, escolha o Stories do Instagram. O link do seu perfil já vai copiado: cole na figurinha Link.' : 'Baixe a imagem e abra no Stories do Instagram. Para levar ao seu perfil, copie o link e cole na figurinha Link.'}` : 'O link do seu perfil vai junto na mensagem. Só amigos aceitos veem o diário inteiro.';
+  $('#dica-partilha').textContent = `${st ? pode ? 'Na janela que abrir, escolha o Stories do Instagram.' : 'Baixe a imagem e abra no Stories do Instagram.' : pode ? 'Na janela que abrir, escolha para onde mandar.' : 'Baixe a imagem para publicar.'} Vai só a imagem, sem link.`;
   $('#folha .pe').innerHTML = `<button data-faz="copiar-perfil">Copiar link</button><button ${pode ? '' : 'class="forte" '}data-faz="baixar-cartaz">Baixar${pode ? '' : ' imagem'}</button>${pode ? `<button class="forte" data-faz="mandar-cartaz">${st ? 'Publicar' : 'Enviar'}</button>` : ''}`;
 }
 document.addEventListener('click', e => {
@@ -148,8 +148,8 @@ document.addEventListener('change', e => { const k = e.target.dataset?.op; if (k
 const copiar = async t => { try { await navigator.clipboard.writeText(t); recado('Link copiado.'); } catch { recado('Não deu para copiar. Use o botão Compartilhar.'); } };
 Object.assign(window.FAZ_NUVEM, {
   'partilhar-perfil': () => folhaPartilha(), 'partilhar-visita': () => { const v = [...E.visitas.values()].sort(porData).find(v => v.geral != null && E.lugares.has(v.lugar)); v && folhaPartilha(v.id); },
-  'mandar-cartaz': async () => { const p = part, st = p.op.formato === 'stories', url = LINK_PERFIL(Nuvem.eu); if (st) navigator.clipboard?.writeText(url).catch(() => recado('Não consegui copiar o link. Toque em Copiar link.')); // com texto junto, o Instagram não oferece o Stories
-    try { await navigator.share(st ? { files: [p.arq] } : { files: [p.arq], text: `${p.texto} ${url}` }); } catch (e) { if (e.name !== 'AbortError') recado('Não deu para compartilhar. Baixe a imagem.'); } },
+  // só o arquivo: com texto ou link junto, o Instagram do iPhone mostra o link na publicação
+  'mandar-cartaz': async () => { try { await navigator.share({ files: [part.arq] }); } catch (e) { if (e.name !== 'AbortError') recado('Não deu para compartilhar. Baixe a imagem.'); } },
   'baixar-cartaz': () => { const a = document.createElement('a'); a.href = part.url; a.download = part.arq.name; document.body.append(a); a.click(); a.remove(); }, 'copiar-perfil': () => copiar(LINK_PERFIL(Nuvem.eu)),
   'partilhar-amigo': () => mandarLink('Compartilhar perfil', `Veja o perfil de ${pessoa(Nuvem.vendo).nome} no Garfada.`, LINK_PERFIL(Nuvem.vendo), 'Quem abrir este link vê o nome e pode pedir amizade. As visitas continuam só para amigos aceitos.'),
   'desfazer-amizade': () => { const u = Nuvem.vendo; abrirFolha('desfazer', 'Desfazer amizade?', `<p>Você e ${h(pessoa(u).nome)} deixam de ver o diário um do outro.</p>`, `<button data-faz="fechar">Voltar</button><button class="forte" data-desfaz="${h(u)}">Desfazer</button>`); }
