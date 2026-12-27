@@ -46,7 +46,7 @@ function desenhaPerfil() {
   const lista = modoPerfil === 'quer' ? quer.map(l => linhaVista({ l }, lugarCidade(l))) : modoPerfil === 'melhores' ? [...rs].sort(porNota).map(r => linhaVista(r, r.vs.length > 1 ? `${r.vs.length} visitas` : lugarCidade(r.l), r.nota)) : vs.map(v => linhaVista({ l: v.l, vs: [v], foto: v.fotos?.[0] }, [dataLonga(v.data), v.prato || v.texto].filter(Boolean).join('. '), v.geral));
   $('#v-perfil').innerHTML = cabeca(u, p.nome, desdeQuando(p.criado), [[vs.length >= 100 ? '100+' : vs.length, plural(vs.length, 'visita', 'visitas')], [rs.length, plural(rs.length, 'lugar', 'lugares')], [fmt(media(vs.map(v => v.geral))), 'nota média']], `<button data-faz="partilhar-amigo">Compartilhar perfil</button>`)
     + `<div class="miolo">${quatro(destaques(rs, r => favs.includes(norm(r.l.nome))), r => `data-vista="${vistas.push(r.vs[0]) - 1}"`)}
-    ${comuns.length ? `<section class="bloco"><h2>Você e ${h(nome)}</h2><p>${comuns.length === 1 ? 'Um lugar em comum' : `${comuns.length} lugares em comum`}. ${dif < .05 ? 'Vocês deram a mesma nota.' : `As notas diferem em ${fmt(dif)} ${dif > 1.04 ? 'pontos' : 'ponto'}${comuns.length > 1 ? ', em média' : ''}.`}</p>
+    ${comuns.length ? `<section class="bloco"><h2>Você e ${h(nome)}</h2>${gosto(comuns.length, dif) != null ? `<div class="gosto"><b>${gosto(comuns.length, dif)}%</b>de gosto parecido</div>` : ''}<p>${comuns.length === 1 ? 'Um lugar em comum' : `${comuns.length} lugares em comum`}. ${dif < .05 ? 'Vocês deram a mesma nota.' : `As notas diferem em ${fmt(dif)} ${dif > 1.04 ? 'pontos' : 'ponto'}${comuns.length > 1 ? ', em média' : ''}.`}</p>
       <table class="dois"><thead><tr><th>Lugar</th><th>Você</th><th>${h(nome)}</th></tr></thead><tbody>${comuns.sort((a, b) => Math.abs(b.meu - b.r.nota) - Math.abs(a.meu - a.r.nota)).slice(0, 8).map(c => `<tr><td>${h(c.r.l.nome)}</td><td>${fmt(c.meu)}</td><td>${fmt(c.r.nota)}</td></tr>`).join('')}</tbody></table></section>` : ''}
     <section class="bloco"><div class="abas" role="group" aria-label="Mostrar">${[['visitas', 'Visitas'], ['melhores', 'Melhores'], ['quer', 'Quer ir']].map(([k, n]) => `<button data-modo="${k}" aria-pressed="${k === modoPerfil}">${n}</button>`).join('')}</div>
     ${lista.join('') || `<p class="vazio">${modoPerfil === 'quer' ? `${h(nome)} ainda não marcou nenhum lugar para ir.` : 'Nenhuma visita ainda.'}</p>`}</section>
@@ -125,27 +125,27 @@ async function cartazPerfil(op) {
 }
 const IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1;
 let part;
-function folhaPartilha(id) { // id de uma visita sua, ou nada para o seu perfil
+function folhaPartilha(id, ano) { // id de uma visita sua, ou nada para o seu perfil
   const v = id && E.visitas.get(id), l = v && E.lugares.get(v.lugar); if (id && !l) return;
-  part = { v, l, op: { texto: false, foto: true, formato: 'stories', qual: 0 }, arq: null }; const dica = '<p class="mudo" id="dica-partilha"></p>', marca = (k, n) => `<label class="marca"><input type="checkbox" data-op="${k}"${part.op[k] ? ' checked' : ''}>${n}</label>`;
-  abrirFolha('partilha', id ? 'Compartilhar visita' : 'Compartilhar perfil', `<div class="abas formato" role="group" aria-label="Formato"><button data-formato="stories" aria-pressed="true">Stories</button><button data-formato="post" aria-pressed="false">Post</button></div>${IPHONE ? dica : ''}<div class="previa" id="previa" role="status">Montando a imagem…</div>
+  part = { v, l, op: { texto: false, foto: true, formato: 'stories', qual: 0, ano, cartao: 'resumo' }, arq: null }; const dica = '<p class="mudo" id="dica-partilha"></p>', marca = (k, n) => `<label class="marca"><input type="checkbox" data-op="${k}"${part.op[k] ? ' checked' : ''}>${n}</label>`;
+  abrirFolha('partilha', ano ? `Seu ${ano} à mesa` : id ? 'Compartilhar visita' : 'Compartilhar perfil', `${ano ? '<div class="abas formato" role="group" aria-label="Imagem"><button data-cartao="resumo" aria-pressed="true">Resumo do ano</button><button data-cartao="top" aria-pressed="false">Melhores</button></div>' : ''}<div class="abas formato" role="group" aria-label="Formato"><button data-formato="stories" aria-pressed="true">Stories</button><button data-formato="post" aria-pressed="false">Post</button></div>${IPHONE ? dica : ''}<div class="previa" id="previa" role="status">Montando a imagem…</div>
     ${v?.fotos?.length > 1 ? `<div class="escolha rolagem" role="group" aria-label="Qual foto">${v.fotos.map((f, i) => `<button data-qual="${i}" aria-pressed="${!i}" aria-label="Foto ${i + 1}">${imgFoto(f)}</button>`).join('')}</div>` : ''}${v && (v.texto || v.fotos?.length) ? `<div class="marcas">${v.fotos?.length ? marca('foto', 'Mostrar a foto') : ''}${v.texto ? marca('texto', 'Mostrar o comentário') : ''}</div>` : ''}${IPHONE ? '' : dica}`, '');
   montar();
 }
 async function montar() {
-  const p = part, st = p.op.formato === 'stories'; $('#folha .pe').innerHTML = ''; p.vez = (p.vez || 0) + 1; const vez = p.vez; let b; try { b = p.v ? await cartazVisita(p.v, p.l, p.op) : await cartazPerfil(p.op); } catch { b = null; }
+  const p = part, st = p.op.formato === 'stories'; $('#folha .pe').innerHTML = ''; p.vez = (p.vez || 0) + 1; const vez = p.vez; let b; try { b = p.v ? await cartazVisita(p.v, p.l, p.op) : p.op.ano ? await cartazAno(p.op) : await cartazPerfil(p.op); } catch { b = null; }
   if (part !== p || p.vez !== vez || folha !== 'partilha') return; if (!b) return $('#previa').textContent = 'Não consegui montar a imagem neste navegador.';
   p.arq = new File([b], `garfada-${p.op.formato}.jpg`, { type: 'image/jpeg' }); p.url && URL.revokeObjectURL(p.url); p.url = URL.createObjectURL(b);
-  p.texto = p.v ? `${p.l.nome}${p.v.geral != null ? `: nota ${fmt(p.v.geral)}` : ''} no meu Garfada.` : 'Meu diário de restaurantes no Garfada.';
+  p.texto = p.v ? `${p.l.nome}${p.v.geral != null ? `: nota ${fmt(p.v.geral)}` : ''} no meu Garfada.` : p.op.ano ? `Meu ${p.op.ano} à mesa: ${resumoAno(p.op.ano).vs.length} visitas.` : 'Meu diário de restaurantes no Garfada.';
   $('#previa').innerHTML = `<img src="${p.url}" alt="${h(p.texto)}">`; const pode = navigator.canShare?.({ files: [p.arq] });
   // no iPhone o Stories vai pela galeria: a janela de compartilhar pode levar o endereço do site junto
-  const link = p.v ? '' : '<button data-faz="copiar-perfil">Copiar link</button>', manda = t => `<button${t === 'Outros apps' ? '' : ' class="forte"'} data-faz="mandar-cartaz">${t}</button>`;
+  const link = p.v || p.op.ano ? '' : '<button data-faz="copiar-perfil">Copiar link</button>', manda = t => `<button${t === 'Outros apps' ? '' : ' class="forte"'} data-faz="mandar-cartaz">${t}</button>`;
   $('#dica-partilha').innerHTML = IPHONE ? st ? '<strong>1.</strong> Segure o dedo na imagem e toque em Salvar em Fotos.<br><strong>2.</strong> Toque em Abrir Instagram e escolha a foto no Stories.' : 'Para o Instagram, segure o dedo na imagem, toque em Salvar em Fotos e publique pela galeria.'
     : `${st ? pode ? 'Na janela que abrir, escolha o Stories do Instagram.' : 'Baixe a imagem e abra no Stories do Instagram.' : pode ? 'Na janela que abrir, escolha para onde mandar.' : 'Baixe a imagem para publicar.'} Vai só a imagem, sem link.`;
   $('#folha .pe').innerHTML = link + (IPHONE ? st ? `${pode ? manda('Outros apps') : ''}<button class="forte" data-faz="abre-insta">Abrir Instagram</button>` : pode ? manda('Enviar') : '' : `<button ${pode ? '' : 'class="forte" '}data-faz="baixar-cartaz">Baixar${pode ? '' : ' imagem'}</button>${pode ? manda(st ? 'Publicar' : 'Enviar') : ''}`);
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-formato],[data-qual]'); if (!b || !part) return; const d = b.dataset; if (d.formato) part.op.formato = d.formato; else { part.op.qual = +d.qual; part.op.foto = true; const c = $('[data-op=foto]'); if (c) c.checked = true; }
+  const b = e.target.closest('[data-formato],[data-qual],[data-cartao]'); if (!b || !part) return; const d = b.dataset; if (d.formato) part.op.formato = d.formato; else if (d.cartao) part.op.cartao = d.cartao; else { part.op.qual = +d.qual; part.op.foto = true; const c = $('[data-op=foto]'); if (c) c.checked = true; }
   b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); montar();
 });
 document.addEventListener('change', e => { const k = e.target.dataset?.op; if (k && part) { part.op[k] = e.target.checked; montar(); } });
@@ -212,7 +212,7 @@ async function salvarPerfil() {
   try {
     const n = { nome: 'Perfil', bio, foto: velho.foto || '', capa: velho.capa || '' };
     for (const k of ['foto', 'capa']) if (e[k]) { n[k] = (await assets.upload(e[k].blob)).id; novas.push(n[k]); } else if (e[k] === null) n[k] = '';
-    await gravar(() => db.doc('lugares/perfil').set(n)); Nuvem.extra = n; novas.length = 0;
+    await gravar(() => Nuvem.guardarExtra(n)); Nuvem.extra = { ...Nuvem.extra, ...n }; novas.length = 0;
     for (const k of ['foto', 'capa']) if (velho[k] && velho[k] !== n[k]) assets.delete(velho[k]).catch(() => {});
     const p = { ...Nuvem.perfil, nome, ...(e.foto === null && { foto: '' }) }; if (p.nome !== Nuvem.perfil.nome || p.foto !== Nuvem.perfil.foto) { await Nuvem.escreve(Nuvem.fs.doc('usuarios/' + Nuvem.eu).set(p)); Nuvem.perfil = p; }
     $('#eu').innerHTML = rosto(Nuvem.eu); if (ed === e && folha === 'perfil') fecharFolha(); if (aba === 'voce') telaVoce(); recado('Perfil salvo.');

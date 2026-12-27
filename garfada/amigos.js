@@ -27,7 +27,7 @@ async function portaria() {
   Nuvem.pedirEntrada = () => { if (!$('#entrada')) telaEntrada(); };
   const u = await Nuvem.entrou(); $('#v-diario').innerHTML = '<p class="vazio">Abrindo seu diário…</p>';
   try { await Nuvem.preparar(u, nomeNovo); } catch { $('#v-diario').innerHTML = '<p class="vazio">Não consegui abrir sua conta. Confira a conexão e recarregue a página.</p>'; return false; }
-  document.body.classList.remove('fora'); $('#eu').innerHTML = rosto(Nuvem.eu); Nuvem.ouvirAmigos(() => { feed.em = 0; visto.em = 0; bolinha(); if (aba === 'amigos') telaAmigos(); else if (aba === 'perfil') telaPerfil(); }); atenderConvite(); return true;
+  document.body.classList.remove('fora'); $('#eu').innerHTML = rosto(Nuvem.eu); Nuvem.ouvirAmigos(() => { Nuvem.ouvirExtras?.(() => { bolinha(); if (aba === 'amigos' && !folha) telaAmigos(); }); feed.em = 0; visto.em = 0; bolinha(); if (aba === 'amigos') telaAmigos(); else if (aba === 'perfil') telaPerfil(); }); atenderConvite(); return true;
 }
 async function atenderConvite() {
   const c = guarda('garfada-convite'); if (!c) return; guarda('garfada-convite', null); if (c === Nuvem.eu) return;
@@ -37,15 +37,16 @@ async function atenderConvite() {
 const pessoa = u => u === Nuvem.eu ? Nuvem.perfil : Nuvem.perfis.get(u) || { nome: 'Alguém', foto: '' };
 const rosto = u => { const p = pessoa(u), x = Nuvem.extraDe(u).foto; return x ? imgFoto(x, 'class="rosto" alt=""') : /^https:\/\/lh[0-9]+\.googleusercontent\.com\//.test(p.foto) ? `<img class="rosto" src="${h(p.foto)}" alt="" referrerpolicy="no-referrer">` : `<span class="rosto" aria-hidden="true">${h([...p.nome][0]?.toUpperCase() || '?')}</span>`; };
 const pedidosAmizade = () => [...Nuvem.amizades].filter(([, a]) => !a.aceita && a.para === Nuvem.eu);
-const bolinha = () => $('nav a[href="#amigos"]').classList.toggle('novidade', pedidosAmizade().length > 0);
+const bolinha = () => $('nav a[href="#amigos"]').classList.toggle('novidade', pedidosAmizade().length + naoVistas() > 0);
 
 let feed = Object.assign([], { em: 0 }), vistas = [];
 const notinhas = n => { const c = CATS.filter(([k]) => n[k] != null); return c.length ? `<ul class="notinhas">${c.map(([k, t]) => `<li>${t} <b>${fmt(n[k])}</b></li>`).join('')}</ul>` : ''; };
 // serve para uma visita de amigo ou só para um lugar que ele quer conhecer
 const cartaoVisita = (v, quem) => { const k = vistas.push(v) - 1, l = v.l || {}, dia = v.data != null ? `<small class="mudo">${h(dataLonga(v.data))}</small>` : ''; return `<article class="visita amiga">${quem ? `<button class="quem" data-amigo="${h(v.uid)}">${rosto(v.uid)}<span><strong>${h(pessoa(v.uid).nome)}</strong>${dia}</span></button>` : ''}
   <div class="ficha">${prato(l.tipo, v.geral, v.fotos?.[0])}<div><h3>${h(l.nome)}</h3><small class="mudo">${h(lugarCidade(l))}</small>${quem ? '' : dia}</div>${v.geral != null ? `<b class="nota">${fmt(v.geral)}</b>` : ''}</div>
-  ${v.prato ? `<p><strong>Pediu:</strong> ${h(v.prato)}</p>` : ''}${v.texto ? `<p class="texto-livre">${h(v.texto)}</p>` : ''}${notinhas(v.notas || {})}${v.fotos?.length > 1 ? `<div class="album">${v.fotos.map(f => imgFoto(f)).join('')}</div>` : ''}
-  <div class="acoes fina"><button data-quero="${k}">Quero ir</button><button data-fui="${k}">Também fui</button><a class="botao" target="_blank" rel="noopener" href="${h(linkMaps(l))}">Maps</a></div></article>`; };
+  ${v.prato ? `<p><strong>Pediu:</strong> ${h(v.prato)}</p>` : ''}${v.texto ? `<p class="texto-livre">${h(v.texto)}</p>` : ''}${notinhas(v.notas || {})}${v.fotos?.length > 1 ? `<div class="album">${v.fotos.map(f => imgFoto(f)).join('')}</div>` : ''}${fichas(bomDe([v]))}
+  ${v.id && v.uid ? `<p class="mudo curtidores" data-curtidores="${h(v.id)}">${curtidores(v.id)}</p>` : ''}
+  <div class="acoes fina">${v.id && v.uid ? botaoCurtir(v.id) : ''}<button data-quero="${k}">Quero ir</button><button data-fui="${k}">Também fui</button><a class="botao" target="_blank" rel="noopener" href="${h(linkMaps(l))}">Maps</a></div></article>`; };
 let buscando; // uma busca por vez, válida por dois minutos
 function trazerFeed() {
   if (feed.em && Date.now() - feed.em < 12e4) return Promise.resolve(feed);
@@ -58,7 +59,7 @@ async function telaAmigos() {
   const topo = `${ped.map(([u]) => `<div class="pedido">${rosto(u)}<span><strong>${h(pessoa(u).nome)}</strong> quer trocar diários com você.</span><div class="acoes"><button class="forte" data-aceita="${h(u)}">Aceitar</button><button data-recusa="${h(u)}">Recusar</button></div></div>`).join('')}
     <div class="turma">${am.map(u => `<button data-amigo="${h(u)}">${rosto(u)}${h(pessoa(u).nome.split(' ')[0])}</button>`).join('')}<button data-faz="convidar"><span class="rosto mais" aria-hidden="true">+</span>Convidar</button></div>
     ${env.length ? `<p class="mudo">Esperando resposta: ${env.map(([u]) => h(pessoa(u).nome)).join(', ')}.</p>` : ''}`;
-  const pinta = meio => { el.innerHTML = `<div class="miolo">${topo}${meio}</div>`; };
+  const pinta = meio => { const y = $('main').scrollTop; el.innerHTML = `<div class="miolo">${topo}${atividade()}${meio}</div>`; $('main').scrollTop = y; };
   if (!am.length) return pinta('<div class="vazio"><h2>Mesa para mais um</h2><p style="margin:10px 0 18px">Mande seu convite. Quando a pessoa criar a conta e você aceitar, as visitas dela aparecem aqui.</p><button class="forte" data-faz="convidar">Convidar amigos</button></div>');
   const desenha = () => { vistas = []; const bons = dosAmigos().filter(r => r.nota >= 7.5 && !visitasDe(lugarIgual(r.l)?.id).length).sort(porNota).slice(0, 12);
     pinta(feed.length ? `${bons.length ? `<section class="bloco"><h2>Os amigos recomendam</h2><p class="mudo">Bem avaliados por eles e que você ainda não visitou.</p><div class="fila rolagem">${bons.map(r => celula(r, `data-vista="${vistas.push(r.vs[0]) - 1}"`, h(r.dito))).join('')}</div></section>` : ''}<h2>Últimas visitas</h2><div class="mural">${feed.slice(0, 40).map(v => cartaoVisita(v, true)).join('')}</div>` : '<p class="vazio">Seus amigos ainda não registraram nenhuma visita.</p>'); };
@@ -84,7 +85,7 @@ async function conferirVersao() {
   try { const v = await novaVersao(); if (v > VERSAO && !folha && !document.hidden && guarda('garfada-versao') !== String(v)) { guarda('garfada-versao', String(v)); location.reload(); } } catch { /* sem internet: tenta na próxima volta */ }
 }
 if (NUVEM) { document.addEventListener('visibilitychange', conferirVersao); addEventListener('pageshow', conferirVersao); }
-const telaConta = () => `<div class="google conta"><h2>Sua conta</h2><p>Seus amigos aceitos veem suas visitas, notas, comentários, fotos, valores e com quem você foi. Mais ninguém.</p><div class="acoes"><button data-faz="atualizar">Atualizar o app</button><button data-faz="sair">Sair</button><button class="texto" data-faz="excluir-conta">Excluir conta</button></div><small class="mudo">Versão ${VERSAO}</small></div>`;
+const telaConta = () => `<div class="google conta"><h2>Sua conta</h2><p>Seus amigos aceitos veem suas visitas, notas, comentários, fotos, valores, curtidas e com quem você foi. Mais ninguém.</p><div class="acoes"><button data-faz="atualizar">Atualizar o app</button><button data-faz="sair">Sair</button><button class="texto" data-faz="excluir-conta">Excluir conta</button></div><small class="mudo">Versão ${VERSAO}</small></div>`;
 const LINK_CONVITE = () => `${location.origin}${location.pathname}?convite=${Nuvem.eu}`;
 Object.assign(window.FAZ_NUVEM = {}, {
   google: async () => { try { await Nuvem.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); } catch (e) { const el = $('.erro'); if (el) el.textContent = erroEntrada(e); } },

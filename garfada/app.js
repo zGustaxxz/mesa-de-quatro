@@ -50,27 +50,29 @@ function telaDiario() {
   const u = vs.find(v => v.geral != null) || vs[0], lu = E.lugares.get(u.lugar); let mes = '';
   el.innerHTML = `<div class="toalha"><div class="posta"><button class="mesa" data-lugar="${h(lu.id)}" aria-label="Abrir ${h(lu.nome)}">${GARFO}${prato(lu.tipo, u.geral, u.fotos?.[0])}${FACA}</button>
     <div class="comanda"><p class="mudo">Última garfada, ${h(dataLonga(u.data))}</p><h2>${h(lu.nome)}</h2><div class="linha-nota"><b class="nota">${fmt(u.geral)}</b><span class="mudo">nota geral</span></div>${barras(u.notas || {})}<div class="acoes fina"><button data-lugar="${h(lu.id)}">Ver detalhes</button>${NUVEM ? `<button data-partilha="${h(u.id)}">Compartilhar</button>` : ''}</div></div></div></div>
-    <div class="miolo estreito">${vs.map(v => { const l = E.lugares.get(v.lugar), [a, m, d] = (v.data || '').split('-'), k = d ? `${MES[m - 1]} de ${a}` : 'Sem data'; let t = ''; if (k !== mes) { mes = k; t = `<h3 class="mes">${h(k[0].toUpperCase() + k.slice(1))}</h3>`; }
+    <div class="miolo estreito">${faixaDiario()}${vs.map(v => { const l = E.lugares.get(v.lugar), [a, m, d] = (v.data || '').split('-'), k = d ? `${MES[m - 1]} de ${a}` : 'Sem data'; let t = ''; if (k !== mes) { mes = k; t = `<h3 class="mes">${h(k[0].toUpperCase() + k.slice(1))}</h3>`; }
       return `${t}<button class="item" data-lugar="${h(l.id)}"><span class="dia"><b>${d ? +d : '–'}</b></span>${prato(l.tipo, v.geral, v.fotos?.[0])}<span><strong>${h(l.nome)}</strong><p>${h(v.prato || v.texto || TIPOS[l.tipo]?.[1] || '')}</p></span>${v.geral != null ? `<b class="nota">${fmt(v.geral)}</b>` : '<span class="falta">Dar nota</span>'}</button>`; }).join('')}</div>`;
 }
 function telaLugares() {
   if (!E.ok.lugares || !E.ok.visitas) return;
   const q = norm($('#busca-lugares').value), o = $('#ordem').value;
   let rs = [...E.lugares.values()].map(resumo).filter(r => lista === 'quero' ? r.l.quero : r.vs.length);
-  const total = rs.length; if (q) rs = rs.filter(r => norm(r.l.nome + ' ' + r.l.end + ' ' + TIPOS[r.l.tipo]?.[1]).includes(q));
+  const op = (id, ts, tudo) => { const s = $(id), v = ts.some(([k]) => String(k) === s.value) ? s.value : ''; s.innerHTML = `<option value="">${tudo}</option>${ts.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}`; s.value = v; s.hidden = ts.length < 2 && !v; s.classList.toggle('ligado', !!v); return v; };
+  const tipo = op('#so-tipo', TIPOS.map(([, n], i) => [i, n]).filter(([i]) => rs.some(r => (r.l.tipo ?? PF) === i)).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')), 'Toda comida'), bom = op('#so-bom', bomDe(rs.flatMap(r => r.vs)), 'Bom para…');
+  const total = rs.length; if (tipo) rs = rs.filter(r => String(r.l.tipo ?? PF) === tipo); if (bom) rs = rs.filter(r => r.vs.some(v => v.bom?.includes(bom))); if (q) rs = rs.filter(r => norm(r.l.nome + ' ' + r.l.end + ' ' + TIPOS[r.l.tipo]?.[1]).includes(q));
   const val = r => o === 'nota' ? r.nota : r.cats[o];
   rs.sort((a, b) => o === 'nome' ? 0 : o === 'data' ? b.ultima.localeCompare(a.ultima) : (val(b) ?? -1) - (val(a) ?? -1)); if (o === 'nome' || lista === 'quero') rs.sort((a, b) => a.l.nome.localeCompare(b.l.nome, 'pt-BR'));
   $$('[data-lista]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lista === lista)); $('#ordem').disabled = lista === 'quero';
   const n = r => o === 'nome' || o === 'data' ? r.nota : val(r);
-  const posto = lista === 'fui' && !q && o !== 'nome' && o !== 'data';
+  const posto = lista === 'fui' && !q && !tipo && !bom && o !== 'nome' && o !== 'data';
   $('#grade').innerHTML = rs.map((r, i) => celula(r, `data-lugar="${h(r.l.id)}"`, r.vs.length > 1 ? r.vs.length + ' visitas' : h(TIPOS[r.l.tipo]?.[1] || ''), n(r), posto && n(r) != null ? i + 1 : '')).join('')
-    || `<p class="vazio">${total ? 'Nada com essa busca.' : lista === 'quero' ? 'Nenhum lugar na lista. Toque num restaurante do mapa e escolha “Quero ir”.' : 'Os lugares que você avaliar aparecem aqui, do melhor para o pior.'}</p>`;
+    || `<p class="vazio">${total ? 'Nada com essa busca ou filtro.' : lista === 'quero' ? 'Nenhum lugar na lista. Toque num restaurante do mapa e escolha “Quero ir”.' : 'Os lugares que você avaliar aparecem aqui, do melhor para o pior.'}</p>`;
 }
 function telaVoce() {
   if (!E.ok.lugares || !E.ok.visitas) return;
   const vs = [...E.visitas.values()], rs = [...E.lugares.values()].map(resumo).filter(r => r.vs.length), g = media(vs.map(v => v.valor)), ano = hoje().slice(0, 4), d = destaques(rs, r => r.l.fav);
   $('#v-voce').innerHTML = `${cabeca(NUVEM ? Nuvem.eu : '', NUVEM ? Nuvem.perfil.nome : 'Seu perfil', NUVEM ? desdeQuando(Nuvem.perfil.criado) : '', vs.length ? [[vs.length, plural(vs.length, 'visita', 'visitas')], [rs.length, plural(rs.length, 'lugar', 'lugares')], [fmt(media(vs.map(v => v.geral))), 'nota média'], [vs.filter(v => v.data?.startsWith(ano)).length, `em ${ano}`], ...(g != null ? [[h(reais(Math.round(g))), 'por pessoa']] : [])] : null, NUVEM ? `${vs.length ? '<button class="forte" data-faz="partilhar-perfil">Compartilhar perfil</button>' : ''}<button data-faz="editar-perfil">Editar perfil</button><button data-faz="convidar">Convidar amigos</button>` : '')}
-    <div class="miolo">${quatro(d, r => `data-lugar="${h(r.l.id)}"`, d.titulo !== 'Favoritos' ? '<p class="mudo">Para escolher seus 4 favoritos, abra um lugar e toque em Favoritar.</p>' : '')}${vs.length ? estatisticas(vs, v => E.lugares.get(v.lugar)?.tipo) : ''}
+    <div class="miolo">${NUVEM ? anosCheios().slice(0, 3).map(faixaAno).join('') : ''}${quatro(d, r => `data-lugar="${h(r.l.id)}"`, d.titulo !== 'Favoritos' ? '<p class="mudo">Para escolher seus 4 favoritos, abra um lugar e toque em Favoritar.</p>' : '')}${vs.length ? estatisticas(vs, v => E.lugares.get(v.lugar)?.tipo) : ''}
     <div class="google"><h2>Google Maps</h2><p>Traga suas avaliações, listas salvas e a linha do tempo, que mostra os lugares onde você parou. Depois leve suas notas de volta como um mapa seu.</p>
     <div class="acoes">${podeEditar ? '<button class="forte" data-faz="importar">Trazer do Google Maps</button>' : ''}${baixa && vs.length ? '<button data-faz="exportar">Levar notas para o Google Maps</button>' : ''}</div>
     ${baixa && vs.length ? '<details><summary>Como abrir as notas no Google Maps</summary><ol><li>Baixe o arquivo no botão acima.</li><li>No computador, abra <a href="https://www.google.com/mymaps" target="_blank" rel="noopener">google.com/mymaps</a>, crie um mapa e toque em Importar.</li><li>Escolha Latitude e Longitude como posição e Nome como título.</li><li>O mapa fica na sua conta e abre também no app do Google Maps, entre os seus mapas.</li></ol></details>' : ''}</div>
@@ -191,6 +193,7 @@ function pintarVisita() {
     <label class="campo">O que você pediu<input id="f-prato" maxlength="200" value="${h(v.prato)}"></label>
     <label class="campo">Comentário<textarea id="f-texto" maxlength="5000">${h(v.texto)}</textarea></label>
     <label class="campo">Com quem<input id="f-com" maxlength="200" value="${h(v.com)}"></label>
+    ${escolheBom(v)}
     ${assets ? '<div class="fotos" id="fotos"></div>' : ''}`, `${v.id ? '<button class="texto" data-faz="apagar-visita">Apagar</button><span class="mudo"></span>' : ''}<button class="forte" id="salvar" data-faz="salvar">Salvar visita</button>`);
   dicaGeral(); pintarFotos();
 }
@@ -236,9 +239,9 @@ function folhaLugar(id) {
   abrirFolha('lugar', l.nome, `<div class="ficha">${prato(l.tipo, r.nota, r.foto)}<div><div class="linha-nota"><b class="nota">${fmt(r.nota)}</b><span class="mudo">${r.vs.length ? (r.vs.length > 1 ? `média de ${r.vs.length} visitas` : 'nota geral') : 'ainda não visitado'}</span></div><p class="mudo">${h([TIPOS[l.tipo]?.[1], l.end].filter(Boolean).join(', '))}</p></div></div>
     ${Object.values(r.cats).some(x => x != null) ? barras(r.cats) : ''}
     <div class="acoes"><a class="botao" target="_blank" rel="noopener" href="${h(linkMaps(l))}">Abrir no Google Maps</a>${l.lat != null ? '<button data-faz="ver-mapa">Ver no mapa</button>' : ''}${podeEditar ? `<button data-faz="quero-lugar">${l.quero ? 'Tirar de quero ir' : 'Quero ir'}</button>${r.vs.length ? `<button data-faz="fav-lugar" aria-pressed="${!!l.fav}">${l.fav ? '★ Favorito' : '☆ Favoritar'}</button>` : ''}<button data-faz="editar-lugar">Editar lugar</button>` : ''}</div>
-    <div id="amigos-aqui"></div>
+    ${fichas(bomDe(r.vs))}<div id="amigos-aqui"></div>
     ${fotos.length ? `<div class="album">${fotos.map(f => `${imgFoto(f, `alt="Foto em ${h(l.nome)}"`)}`).join('')}</div>` : ''}
-    ${r.vs.map(v => `<div class="visita"><div class="linha-nota"><b class="nota" style="font-size:30px">${fmt(v.geral)}</b><strong>${h(dataLonga(v.data))}</strong></div>${v.prato ? `<p><strong>Pediu:</strong> ${h(v.prato)}</p>` : ''}${v.texto ? `<p class="texto-livre">${h(v.texto)}</p>` : ''}${r.vs.length > 1 ? barras(v.notas || {}) : ''}<p class="mudo">${h([v.valor != null && reais(v.valor) + ' por pessoa', v.com && 'com ' + v.com].filter(Boolean).join(', '))}</p>${podeEditar ? `<div class="acoes"><button data-edita="${h(v.id)}">${v.geral == null ? 'Dar nota' : 'Editar visita'}</button>${NUVEM ? `<button data-partilha="${h(v.id)}">Compartilhar</button>` : ''}</div>` : ''}</div>`).join('')}`,
+    ${r.vs.map(v => `<div class="visita"><div class="linha-nota"><b class="nota" style="font-size:30px">${fmt(v.geral)}</b><strong>${h(dataLonga(v.data))}</strong></div>${v.prato ? `<p><strong>Pediu:</strong> ${h(v.prato)}</p>` : ''}${v.texto ? `<p class="texto-livre">${h(v.texto)}</p>` : ''}${r.vs.length > 1 ? barras(v.notas || {}) : ''}<p class="mudo">${h([v.valor != null && reais(v.valor) + ' por pessoa', v.com && 'com ' + v.com].filter(Boolean).join(', '))}</p>${NUVEM && curtidores(v.id) ? `<p class="mudo curtidores">${curtidores(v.id)}</p>` : ''}${podeEditar ? `<div class="acoes"><button data-edita="${h(v.id)}">${v.geral == null ? 'Dar nota' : 'Editar visita'}</button>${NUVEM ? `<button data-partilha="${h(v.id)}">Compartilhar</button>` : ''}</div>` : ''}</div>`).join('')}`,
     podeEditar ? '<button class="forte" data-faz="visita-lugar">Registrar visita</button>' : ''); form = { lugar: id }; if (NUVEM) amigosAqui(l);
 }
 function folhaEditar(l, depois) {
@@ -355,7 +358,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target, i = t.id;
-  if (i === 'ordem') telaLugares(); else if (/^cidade-/.test(i)) { await trocarCidade(t.value, true); if (i === 'cidade-busca') buscar(); }
+  if (i === 'ordem' || i === 'so-tipo' || i === 'so-bom') telaLugares(); else if (/^cidade-/.test(i)) { await trocarCidade(t.value, true); if (i === 'cidade-busca') buscar(); }
   else if (i === 'arquivo') receber([...t.files]); else if (t.dataset.t) { trazidos[t.dataset.t].on = t.checked; contarTrazidos(); }
   else if (t.dataset.perto) { const k = t.dataset.perto; trazidos[k].esc = +t.value; trazidos[k].on = true; $('#t-' + k).checked = true; contarTrazidos(); }
   else if (i === 'f-foto') { const f = form; for (const x of [...t.files].slice(0, 6 - f.v.fotos.length - f.novas.length)) try { const b = await encolher(x); f.novas.push({ blob: b, url: URL.createObjectURL(b) }); } catch { recado('Não consegui abrir essa foto.'); } if (form === f) pintarFotos(); }
