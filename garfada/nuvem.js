@@ -19,6 +19,7 @@ const Nuvem = {
     await js('lib/firebase-app-compat.js'); await Promise.all([js('lib/firebase-auth-compat.js'), js('lib/firebase-firestore-compat.js')]);
     const { emulador, ...c } = cfg; firebase.initializeApp(c); this.auth = firebase.auth(); this.fs = firebase.firestore(); this.auth.languageCode = 'pt-BR';
     if (emulador) { this.auth.useEmulator('http://127.0.0.1:9099', { disableWarnings: true }); this.fs.useEmulator('127.0.0.1', 8080); }
+    if (guarda('garfada-limpar')) { await this.fs.clearPersistence().catch(() => {}); guarda('garfada-limpar', null); }
     await this.fs.enablePersistence({ synchronizeTabs: true }).catch(() => {}); // diário abre e salva sem internet
   },
   entrou() { return new Promise(ok => { const f = this.auth.onAuthStateChanged(u => { if (u) { f(); ok(u); } else this.pedirEntrada?.(); }); }); },
@@ -57,10 +58,10 @@ const Nuvem = {
   desfazer(o) { return this.fs.doc('amizades/' + this.par(o).join('_')).delete(); },
   amigos() { return [...this.amizades].filter(([, a]) => a.aceita).map(([u]) => u); },
   async visitasDoAmigo(u, f = q => q.orderBy('data', 'desc').limit(15)) { const s = await f(this.fs.collection(`usuarios/${u}/visitas`)).get(); return s.docs.map(d => ({ ...d.data(), id: d.id, uid: u })); },
-  async sair() { await this.auth.signOut(); await this.fs.terminate().catch(() => {}); await this.fs.clearPersistence().catch(() => {}); location.replace(location.pathname); },
+  // a cópia local do diário é apagada na próxima abertura, antes de o banco ligar
+  async sair() { guarda('garfada-limpar', '1'); await this.auth.signOut(); location.replace(location.pathname); },
   async excluir() {
-    const u = this.auth.currentUser, apaga = async q => { for (;;) { const s = await q.limit(200).get({ source: 'server' }); if (s.empty) return; const b = this.fs.batch(); s.docs.forEach(d => b.delete(d.ref)); await b.commit(); } };
-    for (const c of ['visitas', 'lugares', 'fotos', 'config']) await apaga(this.fs.collection(`usuarios/${this.eu}/${c}`));
-    await apaga(this.fs.collection('amizades').where('uids', 'array-contains', this.eu)); await this.fs.doc('usuarios/' + this.eu).delete(); await u.delete(); await this.sair();
+    const u = this.auth.currentUser, apaga = async q => { for (;;) { const s = await q.limit(200).get({ source: 'server' }); if (s.empty) return; const b = this.fs.batch(); s.docs.forEach(d => b.delete(d.ref)); await b.commit(); if (s.size < 200) return; } };
+    await Promise.all([...['visitas', 'lugares', 'fotos', 'config'].map(c => apaga(this.fs.collection(`usuarios/${this.eu}/${c}`))), apaga(this.fs.collection('amizades').where('uids', 'array-contains', this.eu))]); await this.fs.doc('usuarios/' + this.eu).delete(); await u.delete(); await this.sair();
   }
 };
