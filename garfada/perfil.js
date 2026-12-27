@@ -75,59 +75,82 @@ function quebra(g, t, larg, max) {
   return ls.map((x, i) => { let s = x, fim = corta && i === max - 1; if (!fim && g.measureText(s).width <= larg) return s; while (s.length > 1 && g.measureText(s + '…').width > larg) s = s.slice(0, -1); return s.trimEnd() + '…'; });
 }
 const COR = { pano: '#d4261c', brasa: '#c81f16', ink: '#2b1113', mudo: '#775053', trilho: '#f4dcd8' }, DM = (p, t) => `${p} ${t}px "DM Sans",sans-serif`, CAP = t => `400 ${t}px Caprasimo,Georgia,serif`;
+// Stories: o Instagram cobre uns 250 px em cima e 300 embaixo, então ali só vai fundo ou assinatura
+const FORMATOS = { stories: { H: 1920, fim: 1600, assina: 1740 }, post: { H: 1350, fim: 1180, assina: 1272 } }, MARGEM = 84, UTIL = 1080 - MARGEM * 2;
 async function tela(H, pinta) {
   await Promise.all([CAP(60), DM(400, 30), DM(700, 30)].map(f => document.fonts.load(f, 'Ação 8,5'))).catch(() => {});
-  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 1080; c.height = H; g.fillStyle = COR.pano; g.fillRect(0, 0, 1080, H); g.fillStyle = '#fff3';
-  for (let x = 0; x < 1080; x += 90) g.fillRect(x, 0, 45, H); for (let y = 0; y < H; y += 90) g.fillRect(0, y, 1080, 45);
-  g.fillStyle = COR.brasa; g.fillRect(0, H - 130, 1080, 130); g.fillStyle = '#fff'; g.textBaseline = 'alphabetic'; g.font = CAP(58); g.fillText('Garfada', 60, H - 46); g.font = DM(400, 28); g.textAlign = 'right'; g.fillText(location.host + location.pathname.replace(/\/(index\.html)?$/, ''), 1020, H - 52); g.textAlign = 'left';
-  await pinta(g); return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('imagem')), 'image/jpeg', .92));
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 1080; c.height = H; g.fillStyle = '#fff'; g.fillRect(0, 0, 1080, H); g.textBaseline = 'alphabetic';
+  await pinta(g); return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('imagem')), 'image/jpeg', .94));
 }
-const papel = (g, y, a) => { g.fillStyle = '#0003'; g.fillRect(60, y + 12, 960, a); g.fillStyle = '#fff'; g.beginPath(); g.roundRect ? g.roundRect(60, y, 960, a, 10) : g.rect(60, y, 960, a); g.fill(); };
+const escreve = (g, t, x, y, fonte, cor, lado = 'left') => { g.font = fonte; g.fillStyle = cor; g.textAlign = lado; g.fillText(t, x, y); g.textAlign = 'left'; };
+// a parte de cima termina em ondas, como o toldo do site
+function toldo(g, a) { g.beginPath(); g.moveTo(0, 0); g.lineTo(1080, 0); g.lineTo(1080, a); for (let x = 1080; x > 0; x -= 90) g.arc(x - 45, a, 45, 0, Math.PI); g.closePath(); }
+function selo(g, x, y, r, nota) { // o prato com a borda na medida da nota
+  g.save(); g.shadowColor = '#2b111340'; g.shadowBlur = 36; g.shadowOffsetY = 10; g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.restore();
+  g.lineWidth = r * .1; g.strokeStyle = COR.trilho; g.beginPath(); g.arc(x, y, r * .86, 0, 7); g.stroke(); g.strokeStyle = COR.pano; g.lineCap = 'round'; g.beginPath(); g.arc(x, y, r * .86, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * nota / 10); g.stroke(); g.lineCap = 'butt';
+  escreve(g, fmt(nota), x, y + r * .26, CAP(r * .76), COR.brasa, 'center');
+}
+function assinar(g, y, direita) { escreve(g, 'Garfada', MARGEM, y, CAP(54), COR.brasa); g.font = DM(400, 32); escreve(g, quebra(g, direita, 600, 1)[0], 1080 - MARGEM, y - 3, DM(400, 32), COR.mudo, 'right'); }
 async function cartazVisita(v, l, op) {
-  const m = document.createElement('canvas').getContext('2d'); await document.fonts.load(CAP(76)).catch(() => {}); await document.fonts.load(DM(400, 36)).catch(() => {});
-  m.font = CAP(76); const nome = quebra(m, l.nome, 850, 2); m.font = DM(400, 36); const txt = op.texto && v.texto ? quebra(m, v.texto, 850, 6) : [], ped = v.prato ? quebra(m, 'Pediu: ' + v.prato, 850, 2) : [];
-  const cats = CATS.filter(([k]) => v.notas?.[k] != null), meio = Math.max(v.geral != null ? 170 : 0, cats.length * 54), alt = 110 + nome.length * 84 + 56 + meio + 30 + (ped.length ? ped.length * 50 + 14 : 0) + (txt.length ? txt.length * 50 + 14 : 0) + 30, H = Math.max(1350, 600 + alt + 190), y0 = Math.round((H - 130 - (540 + alt)) / 2);
-  return tela(H, async g => {
-    const cy = y0 + 250; g.drawImage(await svgImg(GARFO, 160, 1000), 150, cy - 210, 67, 420); g.drawImage(await svgImg(FACA, 130, 1000), 870, cy - 210, 55, 420); await porPrato(g, 540, cy, 235, l.tipo, v.geral, op.foto && v.fotos?.[0]);
-    let y = y0 + 540; papel(g, y, alt); y += 74; g.fillStyle = COR.mudo; g.font = DM(700, 32); g.fillText(quebra(g, `Garfada de ${Nuvem.perfil.nome}`, 480, 1)[0], 115, y); g.font = DM(400, 32); g.textAlign = 'right'; g.fillText(v.data ? dataLonga(v.data) : '', 965, y); g.textAlign = 'left';
-    g.fillStyle = COR.ink; g.font = CAP(76); y += 6; for (const s of nome) g.fillText(s, 115, y += 84); g.fillStyle = COR.mudo; g.font = DM(400, 34); g.fillText(quebra(g, lugarCidade(l), 850, 1)[0] || '', 115, y += 54); y += 26;
-    if (v.geral != null) { g.fillStyle = COR.brasa; g.font = CAP(190); g.fillText(fmt(v.geral), 108, y + meio / 2 + 66); }
-    const bx = v.geral != null ? 470 : 115; cats.forEach(([k, n], i) => { const by = y + (meio - cats.length * 54) / 2 + i * 54 + 36, x1 = bx + 245, w = 895 - x1; g.fillStyle = COR.ink; g.font = DM(400, 30); g.fillText(n, bx, by); g.fillStyle = COR.trilho; g.fillRect(x1, by - 20, w, 18); g.fillStyle = COR.pano; g.fillRect(x1, by - 20, w * v.notas[k] / 10, 18); g.fillStyle = COR.ink; g.font = DM(700, 32); g.textAlign = 'right'; g.fillText(fmt(v.notas[k]), 965, by); g.textAlign = 'left'; });
-    y += meio + 14; g.fillStyle = COR.ink; g.font = DM(700, 36); for (const s of ped) g.fillText(s, 115, y += 50); if (ped.length) y += 14; g.font = DM(400, 36); for (const s of txt) g.fillText(s, 115, y += 50);
+  const F = FORMATOS[op.formato], nota = v.geral;
+  return tela(F.H, async g => {
+    let corpo = 108, nome; do { corpo -= 6; g.font = CAP(corpo); nome = quebra(g, l.nome, UTIL, 3); } while (nome.length > 2 && corpo > 72); nome = quebra(g, l.nome, UTIL, 2);
+    g.font = DM(400, 40); const fala = op.texto && v.texto ? quebra(g, v.texto, UTIL, F.H > 1400 ? 3 : 2) : [], cats = CATS.filter(([k]) => v.notas?.[k] != null);
+    const alt = nome.length * corpo * 1.06 + 62 + (cats.length ? 172 : 0) + (fala.length ? 34 + fala.length * 56 : 0), folga = nota != null ? 196 : 130, a = Math.round(Math.max(F.H * .3, F.fim - alt - folga));
+    const foto = op.foto && v.fotos?.length ? await esperaFoto(v.fotos[op.qual || 0]) : null; g.save(); toldo(g, a); g.fillStyle = COR.pano; g.fill(); g.clip();
+    if (foto) { const w = foto.naturalWidth, z = foto.naturalHeight, e = Math.max(1080 / w, (a + 45) / z); g.imageSmoothingQuality = 'high'; g.drawImage(foto, (1080 - w * e) / 2, (a + 45 - z * e) / 2, w * e, z * e); g.restore(); }
+    else { g.restore(); const r = Math.min(290, a * .3), cy = F.H > 1400 ? a * .5 : a * .42; g.drawImage(await svgImg(GARFO, 160, 1000), 540 - r - 150, cy - r * .9, r * .288, r * 1.8); g.drawImage(await svgImg(FACA, 130, 1000), 540 + r + 90, cy - r * .9, r * .234, r * 1.8); await porPrato(g, 540, cy, r, l.tipo, null); }
+    if (nota != null) selo(g, 1080 - MARGEM - 145, a - 6, 145, nota);
+    let y = a + folga - 20; g.font = CAP(corpo); for (const t of nome) escreve(g, t, MARGEM - 4, y += corpo * 1.06 - (t === nome[0] ? corpo * .2 : 0), CAP(corpo), COR.ink); y += 62; g.font = DM(400, 38); escreve(g, quebra(g, lugarCidade(l), UTIL, 1)[0] || '', MARGEM, y, DM(400, 38), COR.mudo);
+    if (cats.length) { // colunas da largura do próprio nome, com o mesmo respiro entre elas
+      g.font = DM(400, 30); const ls = cats.map(([k, n]) => Math.max(g.measureText(n).width, 80)), vao = Math.min(76, (UTIL - ls.reduce((x, n) => x + n, 0)) / Math.max(cats.length - 1, 1)); let x = MARGEM; y += 112;
+      cats.forEach(([k, n], i) => { escreve(g, fmt(v.notas[k]), x, y, CAP(62), COR.brasa); escreve(g, n, x, y + 42, DM(400, 30), COR.mudo); x += ls[i] + vao; }); y += 60;
+    }
+    if (fala.length) { y += 34; for (const t of fala) escreve(g, t, MARGEM, y += 56, DM(400, 40), COR.ink); }
+    assinar(g, F.assina, [Nuvem.perfil.nome, v.data && dataLonga(v.data).replace(/ de \d+$/, '')].filter(Boolean).join(', '));
   });
 }
-async function cartazPerfil() {
-  const vs = [...E.visitas.values()].filter(v => E.lugares.has(v.lugar)), rs = [...E.lugares.values()].map(resumo).filter(r => r.vs.length), d = destaques(rs, r => r.l.fav), linhas = Math.ceil(d.rs.length / 2), alt = 340 + linhas * 400, H = Math.max(1350, alt + 330), y0 = Math.round((H - 130 - alt) / 2) + 20;
+async function cartazPerfil(op) {
+  const F = FORMATOS[op.formato], alto = F.H > 1400, vs = [...E.visitas.values()].filter(v => E.lugares.has(v.lugar)), rs = [...E.lugares.values()].map(resumo).filter(r => r.vs.length), d = destaques(rs, r => r.l.fav), a = alto ? 410 : 170, fim = F.fim + (alto ? 40 : 20);
   const foto = /^https:\/\/lh[0-9]+\./.test(Nuvem.perfil.foto) ? await new Promise(ok => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = Nuvem.perfil.foto; setTimeout(() => ok(null), 4000); }) : null;
-  return tela(H, async g => {
-    papel(g, y0, alt); let y = y0 + 130; g.fillStyle = '#17704a'; g.beginPath(); g.arc(190, y, 75, 0, 7); g.fill(); g.textAlign = 'center';
-    if (foto?.naturalWidth) { g.save(); g.clip(); g.drawImage(foto, 115, y - 75, 150, 150); g.restore(); } else { g.fillStyle = '#fff'; g.font = CAP(80); g.fillText([...Nuvem.perfil.nome][0]?.toUpperCase() || '', 190, y + 28); }
-    g.textAlign = 'left'; g.fillStyle = COR.ink; g.font = CAP(64); g.fillText(quebra(g, Nuvem.perfil.nome, 660, 1)[0], 300, y + 4); g.fillStyle = COR.mudo; g.font = DM(400, 34); g.fillText(`${vs.length} ${plural(vs.length, 'visita', 'visitas')}, ${rs.length} ${plural(rs.length, 'lugar', 'lugares')}, nota média ${fmt(media(vs.map(v => v.geral)))}`, 300, y + 56);
-    g.fillStyle = COR.brasa; g.font = CAP(50); g.fillText(d.titulo, 115, y0 + 290); y = y0 + 330;
-    for (const [i, r] of d.rs.entries()) { const x = d.rs.length === 1 ? 540 : i % 2 ? 760 : 320, cy = y + (i >> 1) * 400 + 125; await porPrato(g, x, cy, 118, r.l.tipo, r.nota, r.foto); g.textAlign = 'center'; g.fillStyle = COR.ink; g.font = DM(700, 32); g.fillText(quebra(g, r.l.nome, 400, 1)[0], x, cy + 166); g.fillStyle = COR.brasa; g.font = CAP(50); g.fillText(fmt(r.nota), x, cy + 222); g.textAlign = 'left'; }
+  return tela(F.H, async g => {
+    toldo(g, a); g.fillStyle = COR.pano; g.fill(); const cy = a + 20, r = alto ? 130 : 105; g.fillStyle = '#fff'; g.beginPath(); g.arc(540, cy, r + 14, 0, 7); g.fill(); g.fillStyle = '#17704a'; g.beginPath(); g.arc(540, cy, r, 0, 7); g.fill();
+    if (foto?.naturalWidth) { g.save(); g.clip(); g.drawImage(foto, 540 - r, cy - r, r * 2, r * 2); g.restore(); } else escreve(g, [...Nuvem.perfil.nome][0]?.toUpperCase() || '', 540, cy + r * .36, CAP(r), '#fff', 'center');
+    let y = cy + r + (alto ? 110 : 82); g.font = CAP(alto ? 84 : 68); escreve(g, quebra(g, Nuvem.perfil.nome, UTIL, 1)[0], 540, y, g.font, COR.ink, 'center'); y += alto ? 64 : 52;
+    escreve(g, `${vs.length} ${plural(vs.length, 'visita', 'visitas')}, ${rs.length} ${plural(rs.length, 'lugar', 'lugares')}, nota média ${fmt(media(vs.map(v => v.geral)))}`, 540, y, DM(400, 36), COR.mudo, 'center');
+    const lin = Math.ceil(d.rs.length / 2), passo = Math.min(alto ? 420 : 350, (fim - y - (alto ? 70 : 44)) / Math.max(lin, 1)), p = Math.min(alto ? 126 : 100, passo * .29); y += Math.max(alto ? 70 : 44, (fim - y - passo * lin) / 2);
+    for (const [i, x] of d.rs.entries()) { const px = i === d.rs.length - 1 && !(i % 2) ? 540 : i % 2 ? 1080 - MARGEM - 215 : MARGEM + 215, py = y + (i >> 1) * passo + p; await porPrato(g, px, py, p, x.l.tipo, x.nota, x.foto); g.font = DM(700, 34); escreve(g, quebra(g, x.l.nome, 420, 1)[0], px, py + p + 52, g.font, COR.ink, 'center'); escreve(g, fmt(x.nota), px, py + p + 108, CAP(52), COR.brasa, 'center'); }
+    assinar(g, F.assina, d.titulo);
   });
 }
 let part;
 function folhaPartilha(id) { // id de uma visita sua, ou nada para o seu perfil
   const v = id && E.visitas.get(id), l = v && E.lugares.get(v.lugar); if (id && !l) return;
-  part = { v, l, op: { texto: true, foto: true }, blob: null }; const marca = (k, n) => `<label class="marca"><input type="checkbox" data-op="${k}" checked>${n}</label>`;
-  abrirFolha('partilha', id ? 'Compartilhar visita' : 'Compartilhar perfil', `<div class="previa" id="previa" role="status">Montando a imagem…</div>${v && (v.texto || v.fotos?.length) ? `<div class="marcas">${v.texto ? marca('texto', 'Mostrar o comentário') : ''}${v.fotos?.length ? marca('foto', 'Mostrar a foto') : ''}</div>` : ''}<p class="mudo">${id ? 'O valor e com quem você foi não aparecem na imagem. ' : ''}Quem receber abre seu perfil pelo link e pode pedir amizade. Só amigos aceitos veem o diário inteiro.</p>`, '');
+  part = { v, l, op: { texto: false, foto: true, formato: 'stories', qual: 0 }, arq: null }; const marca = (k, n) => `<label class="marca"><input type="checkbox" data-op="${k}"${part.op[k] ? ' checked' : ''}>${n}</label>`;
+  abrirFolha('partilha', id ? 'Compartilhar visita' : 'Compartilhar perfil', `<div class="abas formato" role="group" aria-label="Formato"><button data-formato="stories" aria-pressed="true">Stories</button><button data-formato="post" aria-pressed="false">Post</button></div><div class="previa" id="previa" role="status">Montando a imagem…</div>
+    ${v?.fotos?.length > 1 ? `<div class="escolha rolagem" role="group" aria-label="Qual foto">${v.fotos.map((f, i) => `<button data-qual="${i}" aria-pressed="${!i}" aria-label="Foto ${i + 1}">${imgFoto(f)}</button>`).join('')}</div>` : ''}${v && (v.texto || v.fotos?.length) ? `<div class="marcas">${v.fotos?.length ? marca('foto', 'Mostrar a foto') : ''}${v.texto ? marca('texto', 'Mostrar o comentário') : ''}</div>` : ''}<p class="mudo" id="dica-partilha"></p>`, '');
   montar();
 }
 async function montar() {
-  const p = part; $('#folha .pe').innerHTML = ''; p.vez = (p.vez || 0) + 1; const vez = p.vez; let b; try { b = p.v ? await cartazVisita(p.v, p.l, p.op) : await cartazPerfil(); } catch { b = null; }
+  const p = part, st = p.op.formato === 'stories'; $('#folha .pe').innerHTML = ''; p.vez = (p.vez || 0) + 1; const vez = p.vez; let b; try { b = p.v ? await cartazVisita(p.v, p.l, p.op) : await cartazPerfil(p.op); } catch { b = null; }
   if (part !== p || p.vez !== vez || folha !== 'partilha') return; if (!b) return $('#previa').textContent = 'Não consegui montar a imagem neste navegador.';
-  p.arq = new File([b], 'garfada.jpg', { type: 'image/jpeg' }); p.url && URL.revokeObjectURL(p.url); p.url = URL.createObjectURL(b);
+  p.arq = new File([b], `garfada-${p.op.formato}.jpg`, { type: 'image/jpeg' }); p.url && URL.revokeObjectURL(p.url); p.url = URL.createObjectURL(b);
   p.texto = p.v ? `${p.l.nome}${p.v.geral != null ? `: nota ${fmt(p.v.geral)}` : ''} no meu Garfada.` : 'Meu diário de restaurantes no Garfada.';
   $('#previa').innerHTML = `<img src="${p.url}" alt="${h(p.texto)}">`; const pode = navigator.canShare?.({ files: [p.arq] });
-  $('#folha .pe').innerHTML = `<button data-faz="copiar-perfil">Copiar link</button><button ${pode ? '' : 'class="forte" '}data-faz="baixar-cartaz">Baixar imagem</button>${pode ? '<button class="forte" data-faz="mandar-cartaz">Compartilhar</button>' : ''}`;
+  $('#dica-partilha').textContent = st ? `${pode ? 'Na janela que abrir, escolha o Stories do Instagram. O link do seu perfil já vai copiado: cole na figurinha Link.' : 'Baixe a imagem e abra no Stories do Instagram. Para levar ao seu perfil, copie o link e cole na figurinha Link.'}` : 'O link do seu perfil vai junto na mensagem. Só amigos aceitos veem o diário inteiro.';
+  $('#folha .pe').innerHTML = `<button data-faz="copiar-perfil">Copiar link</button><button ${pode ? '' : 'class="forte" '}data-faz="baixar-cartaz">Baixar${pode ? '' : ' imagem'}</button>${pode ? `<button class="forte" data-faz="mandar-cartaz">${st ? 'Publicar' : 'Enviar'}</button>` : ''}`;
 }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-formato],[data-qual]'); if (!b || !part) return; const d = b.dataset; if (d.formato) part.op.formato = d.formato; else { part.op.qual = +d.qual; part.op.foto = true; const c = $('[data-op=foto]'); if (c) c.checked = true; }
+  b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); montar();
+});
 document.addEventListener('change', e => { const k = e.target.dataset?.op; if (k && part) { part.op[k] = e.target.checked; montar(); } });
 const copiar = async t => { try { await navigator.clipboard.writeText(t); recado('Link copiado.'); } catch { recado('Não deu para copiar. Use o botão Compartilhar.'); } };
 Object.assign(window.FAZ_NUVEM, {
   'partilhar-perfil': () => folhaPartilha(), 'partilhar-visita': () => { const v = [...E.visitas.values()].sort(porData).find(v => v.geral != null && E.lugares.has(v.lugar)); v && folhaPartilha(v.id); },
-  'mandar-cartaz': async () => { const p = part; try { await navigator.share({ files: [p.arq], text: `${p.texto} ${LINK_PERFIL(Nuvem.eu)}` }); } catch (e) { if (e.name !== 'AbortError') recado('Não deu para compartilhar. Baixe a imagem.'); } },
-  'baixar-cartaz': () => { const a = document.createElement('a'); a.href = part.url; a.download = 'garfada.jpg'; document.body.append(a); a.click(); a.remove(); }, 'copiar-perfil': () => copiar(LINK_PERFIL(Nuvem.eu)),
+  'mandar-cartaz': async () => { const p = part, st = p.op.formato === 'stories', url = LINK_PERFIL(Nuvem.eu); if (st) navigator.clipboard?.writeText(url).catch(() => recado('Não consegui copiar o link. Toque em Copiar link.')); // com texto junto, o Instagram não oferece o Stories
+    try { await navigator.share(st ? { files: [p.arq] } : { files: [p.arq], text: `${p.texto} ${url}` }); } catch (e) { if (e.name !== 'AbortError') recado('Não deu para compartilhar. Baixe a imagem.'); } },
+  'baixar-cartaz': () => { const a = document.createElement('a'); a.href = part.url; a.download = part.arq.name; document.body.append(a); a.click(); a.remove(); }, 'copiar-perfil': () => copiar(LINK_PERFIL(Nuvem.eu)),
   'partilhar-amigo': () => mandarLink('Compartilhar perfil', `Veja o perfil de ${pessoa(Nuvem.vendo).nome} no Garfada.`, LINK_PERFIL(Nuvem.vendo), 'Quem abrir este link vê o nome e pode pedir amizade. As visitas continuam só para amigos aceitos.'),
   'desfazer-amizade': () => { const u = Nuvem.vendo; abrirFolha('desfazer', 'Desfazer amizade?', `<p>Você e ${h(pessoa(u).nome)} deixam de ver o diário um do outro.</p>`, `<button data-faz="fechar">Voltar</button><button class="forte" data-desfaz="${h(u)}">Desfazer</button>`); }
 });

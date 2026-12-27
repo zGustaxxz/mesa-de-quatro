@@ -207,8 +207,9 @@ function pintarFotos() {
 }
 async function encolher(f) {
   const u = URL.createObjectURL(f), i = new Image(); try { i.src = u; await i.decode(); } finally { URL.revokeObjectURL(u); }
-  const e = Math.min(1, (NUVEM ? 1000 : 1400) / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = i.naturalWidth * e; c.height = i.naturalHeight * e; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
-  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('foto')), 'image/jpeg', NUVEM ? .72 : .84));
+  const lado = NUVEM ? 1300 : 1400, e = Math.min(1, lado / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = i.naturalWidth * e; c.height = i.naturalHeight * e; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+  const jpg = q => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('foto')), 'image/jpeg', q));
+  let q = NUVEM ? .76 : .84, b = await jpg(q); while (NUVEM && b.size > 8e5 && q > .3) b = await jpg(q -= .15); return b; // o banco aceita até 900 KB por foto
 }
 async function garantirLugar(l, extra = {}) {
   if (l.id && E.lugares.has(l.id)) { if (Object.keys(extra).some(k => l[k] !== extra[k])) await salvar('lugares', l.id, { ...E.lugares.get(l.id), ...extra }); return l.id; }
