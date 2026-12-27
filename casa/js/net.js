@@ -25,7 +25,7 @@ export class BcT { async open(code, _h, cb) { this.id = rid(); this.c = new Broa
 const pickTransport = force => force === 'bc' ? new BcT() : new RedeT();
 
 const num = (v, d = 0) => Number.isFinite(v) ? v : d;
-export const FL = { luz: 1, agacha: 2, voz: 4, esc: 8, mao: 16, corre: 32 };
+export const FL = { luz: 1, agacha: 2, voz: 4, esc: 8, mao: 16, corre: 32, atras: 64 };
 export class Sessao {
   constructor({ role, host, code, state = null, regras }) { Object.assign(this, { role, host, code, S: state, R: regras }); this.dyn = {}; this.id = rid(); this.mateId = null; this.mate = null; this.mateAt = 0; this.q = []; this.seq = 0; this.seen = 0; this.chat = []; this.cn = 0; this.mcn = 0; this.png = null; this.sinal = []; this.sn = 0; this.msn = 0; this.me = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fl: 0, ru: 0, cap: -1 }; this.on = {}; this.acc = 0; this.linked = false; this.epoch = rid(); }
   emit(k, ...a) { this.on[k]?.(...a); }
