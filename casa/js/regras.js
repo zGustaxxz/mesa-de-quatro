@@ -36,7 +36,7 @@ export const Regras = {
     if (k === 'cap') { if (S.cap !== id - 1 || !S.pr[role]) return false; return false; }
     if (S.fim) return false;
     if (k === 'u') { const r = cap.usa(S, C, role, String(id), v, j); return !!(r || j.mudou); }
-    if (k === 'p') { const t = cap.tranca?.(S, C, id, role, j); if (t) { if (t !== true) j.ev('aviso', role, t); j.som('tranca', ...pos(j, id)); return true; } C.pt[id] = C.pt[id] ? 0 : 1; j.som(C.pt[id] ? 'porta' : 'porta_f', ...pos(j, id)); const p = pos(j, id); if (p.length) j.barulho(p[0], p[2], role === 'A' ? .42 : .2); return true; }
+    if (k === 'p') { if (v != null && (C.pt[id] ? 1 : 0) === (v ? 1 : 0)) return false; const t = cap.tranca?.(S, C, id, role, j); if (t) { if (t !== true) j.ev('aviso', role, t); j.som('tranca', ...pos(j, id)); return true; } C.pt[id] = C.pt[id] ? 0 : 1; j.som(C.pt[id] ? 'porta' : 'porta_f', ...pos(j, id)); const p = pos(j, id); if (p.length) j.barulho(p[0], p[2], role === 'A' ? .42 : .2); return true; }
     if (k === 'doc') { let m = false; if (!S.docs.includes(id)) { S.docs.push(id); m = true; } if (RECS.includes(id) && !S.rec.includes(id)) { S.rec.push(id); m = true; j.ev('rec', role, id); } if (cap.leu?.(S, C, role, id, j)) m = true; return m || j.mudou; }
     if (k === 'resp') { const c = S.ch; if (!c || c.r !== role && c.r !== '*') return false; S.st.resp++; S.ch = null; if (cap.respondeu?.(S, C, role, c, j)) return true; j.ev('respondeu', role, c.x, c.y, c.z); const p = j.P(role); if (p) j.barulho(p.x, p.z, 1); return true; }
     if (k === 'dica') { if (C.dk < 3) { C.dk++; S.st.dica++; return true; } return false; }
