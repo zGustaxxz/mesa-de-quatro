@@ -1,5 +1,5 @@
 // Epílogo. O apartamento de Helena, meses depois. O que se escolheu na última sala continua aqui.
-import { juntos, figura, olhaPara, papel, tx, MAQ, MAO, FELL, sujo, V, G, M, UI, Snd, PI, H2, THREE, damp, lim } from './comum.js'; import { Pecas } from '../kit.js';
+import { juntos, figura, olhaPara, papel, tx, MAQ, MAO, VELHA, PLACA, sujo, V, G, M, UI, Snd, PI, H2, THREE, damp, lim } from './comum.js'; import { Pecas } from '../kit.js';
 const PRT = [[.0, -2.75], [-.62, -3.35], [.62, -3.35]];
 export default {
   id: 'p7', num: 'Epílogo', nome: 'Meses depois', mats: ['limpa', 'taco', 'madeira', 'escura', 'batente', 'porta', 'tapete', 'cortina', 'linho', 'floral', 'granilite', 'azulejo', 'lencol'], mods: ['cama', 'mesaazul', 'cadeirab', 'prato', 'xicara', 'gravador', 'fita', 'abajur', 'sofa', 'estante', 'vaso', 'moldura', 'comoda', 'fogao', 'jarra', 'relparede', 'luminaria', 'termica', 'escrivaninha'],
@@ -27,7 +27,7 @@ export default {
   passo(S, C, dt, j) { const e = C.ep; if (e === 2 && C.f === 1 && C.fala && C.ft > 2) { C.fala = 0; j.voz('cri_mesa', -.15, .9, -3.3); } if (e === 3 && C.f === 1 && C.ft > 7 + C.tq * 6 && C.tq < 3) { C.tq++; j.som('telefone', 3.55, .9, .1, { ref: 3 }); } if (e === 3 && C.f === 1 && C.tq === 3 && C.ft > 30) j.fase(2); if (e < 3 && C.f === 1 && C.ft > 45) { j.fase(2); j.voz(e === 1 ? 'bomdia' : 'claro', e === 1 ? 3.45 : -.15, 1, e === 1 ? .15 : -3.3); } if (C.f === 2 && C.ft > 7) j.final(e); },
   respondeu: () => true,
   objetivo(S, C, r) { const A = r === 'A', e = C.ep; if (e === 1) return A ? ['De manhã', C.f ? 'A fita está vazia. Só o motor girando.' : 'A última fita está na cômoda.'] : ['De manhã', C.f && C.ft > 9 ? 'Ela não escuta. Ou escuta. Diga.' : 'Ela não vê você. Fique um pouco.']; if (e === 2) return A ? ['O jantar', C.f ? 'Escute.' : C.pr.length < 3 ? 'Ponha a mesa. São três lugares.' : 'Ligue o gravador.'] : ['O jantar', C.f ? 'A criança perguntou. Responda.' : 'Sua irmã está pondo a mesa.']; return A ? ['Meses depois', C.f ? 'Deixe tocar.' : 'A fotografia voltou para a parede.'] : ['Meses depois', C.f ? 'Fique com ela até parar.' : 'Você ainda está na fotografia.']; },
-  dicas: (S, C, r) => ['Olhe em volta.', 'Siga o que está escrito no caderno.', 'Se nada acontecer, espere um pouco.'], frases: () => ['…'], inventario: () => [],
+  dicas: (S, C, r) => ['Olhe em volta.'], frases: () => ['…'], inventario: () => [],
   ambiente: (S, C) => ({ cidade: C.ep === 2 ? .16 : .3, relogio: .12, geladeira: .08, fita_roda: C.ep !== 3 && C.f === 1 ? .16 : 0 }), trilha: (S, C) => C.f >= 1 && C.ep !== 3 ? [null, 0] : ['m_final', .5], efeitos: (S, C) => ({ corte: C.f === 2 && C.ft > 5 ? 1 : 0 }),
   robo(S, C, r) { const A = r === 'A', e = C.ep; if (e === 3) return A && !C.f ? { item: 'verso' } : null; if (A) return C.f ? null : e === 2 && C.pr.length < 3 ? { item: 'pr' + [0, 1, 2].find(i => !C.pr.includes(i)) } : { item: 'grav' }; return C.f === 1 && C.ft > 9 ? { item: 'dizer' } : null; },
 };
