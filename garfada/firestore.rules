@@ -1,0 +1,57 @@
+rules_version = '2';
+// Garfada: cada pessoa edita só o próprio diário; quem lê é ela e os amigos aceitos.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function eu() { return request.auth.uid; }
+    function logado() { return request.auth != null; }
+    function par(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function amigo(uid) {
+      let p = /databases/$(db)/documents/amizades/$(par(eu(), uid));
+      return exists(p) && get(p).data.aceita == true;
+    }
+    function dono(uid) { return logado() && eu() == uid; }
+    function le(uid) { return logado() && (eu() == uid || amigo(uid)); }
+
+    match /usuarios/{uid} {
+      // o convite traz o uid; ninguém consegue listar os usuários
+      allow get: if logado();
+      allow create, update: if dono(uid)
+        && request.resource.data.keys().hasOnly(['nome', 'foto', 'criado'])
+        && request.resource.data.nome is string && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 60
+        && request.resource.data.foto is string && request.resource.data.foto.matches('|https://lh[0-9]+[.]googleusercontent[.]com/[^ ]{1,400}');
+      allow delete: if dono(uid);
+
+      match /config/{id} { allow read, write: if dono(uid); }
+      match /lugares/{id} {
+        allow read: if le(uid);
+        allow delete: if dono(uid);
+        allow create, update: if dono(uid) && request.resource.data.nome is string && request.resource.data.nome.size() <= 120;
+      }
+      match /visitas/{id} {
+        allow read: if le(uid);
+        allow delete: if dono(uid);
+        allow create, update: if dono(uid) && request.resource.data.lugar is string
+          && (request.resource.data.geral == null || (request.resource.data.geral is number && request.resource.data.geral >= 1 && request.resource.data.geral <= 10));
+      }
+      match /fotos/{id} {
+        allow read: if le(uid);
+        allow delete: if dono(uid);
+        allow create: if dono(uid) && request.resource.data.keys().hasOnly(['b', 'criado']) && request.resource.data.b is bytes && request.resource.data.b.size() < 900000;
+      }
+    }
+
+    match /amizades/{id} {
+      allow read: if logado() && eu() in resource.data.uids;
+      allow create: if logado()
+        && request.resource.data.keys().hasOnly(['de', 'para', 'uids', 'aceita', 'criado'])
+        && request.resource.data.de == eu() && request.resource.data.para is string && request.resource.data.para != eu()
+        && id == par(eu(), request.resource.data.para)
+        && request.resource.data.uids == id.split('_')
+        && request.resource.data.aceita == false
+        && exists(/databases/$(db)/documents/usuarios/$(request.resource.data.para));
+      allow update: if logado() && eu() == resource.data.para
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aceita']) && request.resource.data.aceita == true;
+      allow delete: if logado() && eu() in resource.data.uids;
+    }
+  }
+}
