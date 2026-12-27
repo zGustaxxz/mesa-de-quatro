@@ -14,7 +14,7 @@ export function ilumina(m, extra) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PF).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=max(roughnessFactor,.24);').replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
       { vec3 wn=inverseTransformDirection(normal,viewMatrix), dd; float rz; vec3 L=volL(vWP,wn,dd,rz); irradiance+=L*volF(wn,dd,rz);
         vec3 wv=inverseTransformDirection(geometryViewDir,viewMatrix), rf=reflect(-wv,wn); radiance+=L*volF(rf,dd,rz)*.30;
-        vec3 vd=normalize((viewMatrix*vec4(dd,0.)).xyz); float nl=max(dot(normal,vd),0.); reflectedLight.directSpecular+=min(BRDF_GGX(vd,geometryViewDir,normal,material),vec3(6.))*L*nl*rz*rz*2.2; }`); extra?.(s); };
+        vec3 vd=normalize((viewMatrix*vec4(dd,0.)).xyz); float nl=max(dot(normal,vd),0.); reflectedLight.directSpecular+=min(BRDF_GGX(vd,geometryViewDir,normal,material),vec3(6.))*L*nl*rz*rz*2.2; }`).replace('#include <opaque_fragment>', '{ float q=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)); if(!(q>=0.&&q<1e4)) outgoingLight=vec3(0.); else if(q>.42) outgoingLight*=(.42+(q-.42)/(1.+(q-.42)*2.1))/q; }\n#include <opaque_fragment>'); extra?.(s); };
   const k = m.customProgramCacheKey?.bind(m); m.customProgramCacheKey = () => 'vol' + (extra ? extra.toString().length : '') + (ant ? ant.toString().length : ''); return m;
 }
 const CEL = 2;

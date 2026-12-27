@@ -27,6 +27,9 @@ const gente = () => ALL.filter(i => S.seats[i].kind!=="bot").length;
 
 const svgI = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICO = {mais:svgI('<path d="M12 5v14M5 12h14"/>'),menos:svgI('<path d="M5 12h14"/>'),esq:svgI('<path d="M15 4l-8 8 8 8"/>'),dir:svgI('<path d="M9 4l8 8-8 8"/>'),som:svgI('<path d="M4 9v6h4l5 4V5L8 9Z"/><path d="M17 9c1.500 2 1.500 4 0 6"/>'),mudo:svgI('<path d="M4 9v6h4l5 4V5L8 9Z"/><path d="M17 9l5 6M22 9l-5 6"/>')};
+const ICO_TELA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>', ICO_VOLTA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+function pintaTela() { const b=$("#tela"), m=Cheia.modo(); b.hidden=!m||m==="app"; b.innerHTML=Cheia.ativa()?ICO_VOLTA:ICO_TELA; b.setAttribute("aria-label",Cheia.rotulo()) }
+document.addEventListener("fullscreenchange",pintaTela);
 function pintaSom() { const b=$("#som"); b.innerHTML=som?ICO.som:ICO.mudo; b.setAttribute("aria-label",som?"Desligar som":"Ligar som") }
 function toast(t) { const e=$("#toast"); e.textContent=t; try{ e.popover="manual"; if(e.matches(":popover-open")) e.hidePopover(); e.showPopover() }catch{} e.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.remove("on"),2800) }
 let ac=null; function toca(...ns) { if(!som||!ac) return; ns.forEach((f,i)=>{ const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+i*.09; o.type="triangle"; o.frequency.value=f; g.gain.setValueAtTime(.12,t); g.gain.exponentialRampToValueAtTime(.001,t+.16); o.connect(g).connect(ac.destination); o.start(t); o.stop(t+.17) }) }
@@ -201,6 +204,7 @@ const H = { ...HCX,
   auto(i){ S.seats[i].auto=true; mudou() }, zera(){ S.night=zero(); S.jogos=0; mudou() },
   retoma(){ usa({...antiga,aberta:false,p9:null}); S.seats=S.seats.map(x=>x.kind==="net"?{...x,off:true}:x); mudou() },
   revela(){ const s=S.s; visto=foco+"|"+(s.ph==="vez"||s.ph==="lance"?s.k:s.ph+(s.r??s.n??s.h??"")+(s.step??"")); render() },
+  tela(){ Cheia.alterna() },
   som(){ som=!som; guarda(loc,"m4:som",som); pintaSom(); toca(660) },
 };
 
@@ -233,7 +237,7 @@ for(const ev of ["pointerup","pointercancel"]) document.addEventListener(ev,()=>
 document.addEventListener("keydown",e=>{ const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]; if(["arena","p09"].includes(document.body.dataset.modo)) return; if(!S.s&&(tem3d||aba==="coroa")&&v&&v[0]&&!dlg().open&&!e.target.closest("input")) return aba==="coroa"?H["cx-anda"](v[0]):H.passa(v[0]); if(!v||!S.s||S.g!=="quarteirao"||L.p===undefined||dlg().open) return; e.preventDefault(); L.cx=Math.max(0,Math.min(13,(L.cx??6)+v[0])); L.cy=Math.max(0,Math.min(13,(L.cy??6)+v[1])); render() });
 
 guarda(ses,"m4:eu",eu);
-pintaSom();
+pintaSom(); pintaTela();
 document.body.classList.toggle("tres",tem3d);
 render(); robos(); liga();
 function plano(){ if(!tem3d) return; tem3d=false; document.body.classList.remove("tres","pronto"); $("#tags").innerHTML=""; ultTags=ultimo=""; render() }

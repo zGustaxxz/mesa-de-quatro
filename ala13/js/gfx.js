@@ -30,7 +30,7 @@ export class Gfx {
         vec3 k=aces(vec3(.86,1.,.9)*pow(l*5.+.006,.8)*.75); k+=(g-.5)*.10; k*=.84+.16*sin(u.y*760.+t*3.); k+=.05*smoothstep(.06,.0,abs(fract(u.y-t*.12)-.5)); k*=1.-r2*1.5;
         vec3 z=aces(c*1.25); float lz=dot(z,vec3(.3,.59,.11)); z=mix(vec3(lz),z,.80-dark*.5); z=mix(z*vec3(.88,.98,1.08),z*vec3(1.05,1.,.92),smoothstep(.04,.5,lz)); z*=1.-r2*(1.35+dark*1.8); z+=(g-.5)*(.020+dark*.03)*(1.-lz*.7);
         vec3 o=mix(mix(z,n,nv),k,cam); o=mix(o,vec3(g*.8),est*.55); o=mix(o,vec3(lz*1.4+.03,lz*.05,lz*.04),red); float ol=smoothstep(olho*.62-.02,olho*.62+.06,.5-abs(d.y)+.02*cos(d.x*5.)); o*=mix(1.,ol,step(.001,olho));
-        gl_FragColor=vec4(pow(max(o,0.),vec3(1./2.05)),1.); }` }); c.addPass(this.grade); this.resize(); addEventListener('resize', () => this.resize());
+        gl_FragColor=vec4(pow(max(o,0.),vec3(1./2.05)),1.); }` }); c.addPass(this.grade); this.resize(); let tg; addEventListener('resize', () => { this.resize(); clearTimeout(tg); tg = setTimeout(() => this.resize(), 350); });
   }
   resize() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, this.Q.dpr) * this.scale; this.r.setPixelRatio(d); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.fov = w < h ? 80 : 68; this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); this.comp.setPixelRatio(d); this.comp.setSize(w, h); this.grade.uniforms.asp.value = w / h; }
   setWorld(W) { if (this.W) for (const a of Object.values(this.W.areas)) { this.scene.remove(a.group); a.group.traverse(o => o.geometry?.dispose()); } this.W = W; for (const p of this.pool) { p.e = null; p.k = 0; } }
