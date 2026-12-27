@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>A Casa que Responde</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://mqtt.eclipseprojects.io wss://test.mosquitto.org:8081; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Terror psicológico em primeira pessoa para duas pessoas. Dois irmãos, a mesma casa, e cada um enxerga uma parte dela.">
+<meta property="og:title" content="A Casa que Responde"><meta property="og:description" content="Terror psicológico para duas pessoas, cada uma no seu aparelho. Dois irmãos voltam a uma casa que não deveria existir."><meta property="og:type" content="website"><meta property="og:image" content="https://zgustaxxz.github.io/mesa-de-quatro/casa/capa.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icone.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0a08">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Cutive+Mono&family=IM+Fell+DW+Pica:ital@0;1&family=Reenie+Beanie&display=swap">
+<link rel="stylesheet" href="css/casa.css">
+</head>
+<body>
+<canvas id="gl" aria-label="Cenário do jogo"></canvas>
+<div id="hud" hidden>
+  <div id="goal"><b id="goalT"></b><span id="goalX"></span><em id="goalD"></em></div>
+  <div id="tr"><span id="net"></span><span id="mic" hidden title="Voz ligada"></span><button id="bHint" class="ic" aria-label="Pedir uma dica (H)" title="Dica (H)"></button><button id="bJour" class="ic" aria-label="Caderno (J)" title="Caderno (J)"></button><button id="bMenu" class="ic" aria-label="Menu (Esc)" title="Menu (Esc)"></button></div>
+  <div id="cross"></div>
+  <div id="hold"><i></i></div>
+  <div id="prompt"></div>
+  <button id="resp" hidden><kbd>R</kbd><span id="respT">Responder</span></button>
+  <div id="sil" hidden>[silêncio]</div>
+  <div id="inv"></div>
+  <div id="mateTag"></div>
+  <div id="pingTag"></div>
+  <div id="legs" aria-live="polite"></div>
+  <div id="touch"><div id="stick"><i></i></div><button id="tUse">Usar</button><button id="tLamp">Luz</button><button id="tAga">Abaixar</button><button id="tChat">Falar</button><button id="tPing">Marcar</button></div>
+  <div id="log" aria-live="polite"></div>
+  <div id="sub" aria-live="polite"></div>
+  <div id="toast" aria-live="polite"></div>
+</div>
+<div id="chatbox" class="panel" hidden>
+  <div class="row"><input id="chatIn" maxlength="140" placeholder="Escreva para seu irmão" autocomplete="off" enterkeyhint="send"><button id="chatSend" class="btn">Enviar</button><button id="chatX" class="ic" aria-label="Fechar">×</button></div>
+  <div id="quick"></div>
+</div>
+<div id="over" class="over" hidden></div>
+<div id="fade"></div>
+<div id="cine" hidden></div>
+<main id="menu">
+  <div id="mcol">
+    <h1>A Casa<br>que Responde</h1>
+    <div id="mbody"><p id="load">Abrindo a casa… <span id="loadP">0%</span></p></div>
+  </div>
+</main>
+<script src="../rede.js?v=14"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
