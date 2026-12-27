@@ -2,12 +2,20 @@
 const CIDADES = [
   ['belo-horizonte','Belo Horizonte',[-44.04,-20.02,-43.86,-19.80],[-19.932,-43.938]],['brasilia','Brasília',[-48.10,-15.88,-47.79,-15.70],[-15.794,-47.882]],
   ['curitiba','Curitiba',[-49.36,-25.53,-49.18,-25.35],[-25.433,-49.276]],['florianopolis','Florianópolis',[-48.65,-27.72,-48.38,-27.40],[-27.595,-48.548]],
-  ['fortaleza','Fortaleza',[-38.60,-3.83,-38.42,-3.69],[-3.732,-38.510]],['porto-alegre','Porto Alegre',[-51.31,-30.24,-51.03,-29.92],[-30.030,-51.212]],
+  ['fortaleza','Fortaleza',[-38.60,-3.83,-38.42,-3.69],[-3.732,-38.510]],['porto-alegre','Porto Alegre',[-51.38,-30.24,-50.93,-29.62],[-30.030,-51.212]],
   ['recife','Recife',[-34.97,-8.17,-34.83,-7.97],[-8.063,-34.891]],['rio-de-janeiro','Rio de Janeiro',[-43.47,-23.04,-43.09,-22.80],[-22.965,-43.190]],
   ['salvador','Salvador',[-38.54,-13.02,-38.32,-12.86],[-12.990,-38.500]],['sao-paulo','São Paulo',[-46.80,-23.70,-46.50,-23.46],[-23.560,-46.660]],
   ['serra-gaucha','Serra Gaúcha',[-51.25,-29.42,-50.80,-29.12],[-29.379,-50.875]]];
+// cidades que a pessoa escolhe: cada uma mora no arquivo de uma região
+const LOCAIS = [...CIDADES.map(([id, n,, c]) => [id, n, id, c]),
+  ...[['canoas','Canoas',[-29.918,-51.181]],['cachoeirinha','Cachoeirinha',[-29.948,-51.094]],['gravatai','Gravataí',[-29.942,-50.992]],['alvorada','Alvorada',[-30.001,-51.078]],['viamao','Viamão',[-30.081,-51.023]],['guaiba','Guaíba',[-30.114,-51.327]],
+    ['esteio','Esteio',[-29.852,-51.178]],['sapucaia-do-sul','Sapucaia do Sul',[-29.827,-51.146]],['sao-leopoldo','São Leopoldo',[-29.763,-51.147]],['novo-hamburgo','Novo Hamburgo',[-29.687,-51.131]],['campo-bom','Campo Bom',[-29.678,-51.059]]].map(([id, n, c]) => [id, n, 'porto-alegre', c]),
+  ...[['gramado','Gramado',[-29.379,-50.875]],['canela','Canela',[-29.363,-50.812]],['caxias-do-sul','Caxias do Sul',[-29.168,-51.179]],['nova-petropolis','Nova Petrópolis',[-29.376,-51.112]]].map(([id, n, c]) => [id, n, 'serra-gaucha', c])];
+const local = id => LOCAIS.find(l => l[0] === id);
+const regiao = id => local(id)?.[2] || '';
+const localDe = (lat, lng) => { const r = cidadeDe(lat, lng); return r ? LOCAIS.filter(l => l[2] === r).map(l => [metros(lat, lng, ...l[3]), l[0]]).sort((a, b) => a[0] - b[0])[0][1] : ''; };
 const cidadeDe = (lat, lng) => CIDADES.find(([,,b]) => lng >= b[0] && lng <= b[2] && lat >= b[1] && lat <= b[3])?.[0];
-const nomeCidade = id => CIDADES.find(c => c[0] === id)?.[1] || '';
+const nomeCidade = id => local(id)?.[1] || '';
 const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const metros = (a, b, c, d) => { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.hypot(x, y) * 6371000; };
 
@@ -22,7 +30,7 @@ async function baixar(arq, conta) {
 const umaVez = (k, f) => pedidos[k] ||= f().catch(e => { delete pedidos[k]; throw e; });
 // cada lugar: {nome, lat, lng, tipo, end, n: nome normalizado, t: texto de busca}
 const carregarLugares = (id, conta) => umaVez('l' + id, async () => LUG[id] = (await baixar(`mapa/${id}-lugares.json`, conta))
-  .map(([nome, y, x, tipo, end]) => ({ nome, lat: y / 1e5, lng: x / 1e5, tipo, end, n: norm(nome), t: ' ' + norm(nome + ' ' + end) })));
+  .map(([nome, y, x, tipo, end], i) => ({ nome, lat: y / 1e5, lng: x / 1e5, tipo, end, i, n: norm(nome), t: ' ' + norm(nome + ' ' + end + ' ' + TIPOS[tipo][1]) })));
 
 const mx = lng => (lng + 180) / 360, my = lat => { const s = Math.sin(lat * Math.PI / 180); return .5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
 function abrirLinha(s) {
@@ -49,6 +57,23 @@ function linhasEm(R, x0, y0, x1, y1, max) {
   const v = new Set();
   for (let x = Math.floor(x0 * GR); x <= x1 * GR; x++) for (let y = Math.floor(y0 * GR); y <= y1 * GR; y++) for (const k of R.grade.get(x * GR + y) || []) if (R.linhas[k].nivel <= max) v.add(k);
   return [...v].sort((a, b) => R.linhas[b].nivel - R.linhas[a].nivel).map(k => R.linhas[k]);
+}
+// ruas pelo nome, sem ligar para "Rua", "Av." e número: devolve o ponto do meio da mais próxima
+const TIPO_RUA = /^(rua|r|avenida|av|travessa|tv|alameda|al|estrada|estr|rodovia|rod|praca|pc|largo|beco)\s+/, miolo = s => norm(s.split(/,|\d/)[0]).replace(TIPO_RUA, '');
+function acharRua(id, txt, perto) {
+  const q = miolo(txt); if (q.length < 3 || !RUAS[id]) return null; let b = null, bd = 1e9;
+  for (const l of RUAS[id].linhas) {
+    if (!l.nome) continue; const n = l.busca ??= miolo(l.nome); if (n !== q && !(q.length > 4 && n.includes(q))) continue;
+    const i = (l.p.length >> 2) * 2, lng = l.p[i] * 360 - 180, lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * l.p[i + 1]))) * 180 / Math.PI, d = metros(lat, lng, ...perto) + (n === q ? 0 : 1e5); if (d < bd) { bd = d; b = { lat, lng, nome: l.nome }; }
+  }
+  return b;
+}
+function ruaEm(id, lat, lng) { // rua com nome mais perto do ponto, até uns 60 m
+  const R = RUAS[id]; if (!R) return ''; const x = mx(lng), y = my(lat), f = 60 / 40075016 / Math.cos(lat * Math.PI / 180); let b = '', bd = f;
+  for (const l of linhasEm(R, x - f, y - f, x + f, y + f, 4)) if (l.nome) for (let i = 2; i < l.p.length; i += 2) {
+    const ax = l.p[i - 2], ay = l.p[i - 1], dx = l.p[i] - ax, dy = l.p[i + 1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(ax + t * dx - x, ay + t * dy - y); if (d < bd) { bd = d; b = l.nome; }
+  }
+  return b;
 }
 let CORES;
 function lerCores() {

@@ -44,13 +44,13 @@ function telaDiario() {
   const vs = [...E.visitas.values()].filter(v => E.lugares.has(v.lugar)).sort(porData);
   if (!vs.length) {
     el.innerHTML = `<div class="toalha"><div class="posta"><div class="mesa">${GARFO}${prato(17)}${FACA}</div><div class="comanda"><h2>A mesa está posta</h2><p>Registre onde você comeu, dê as notas de 1 a 10 e veja tudo no mapa.</p>
-      ${podeEditar ? `<label class="campo">Sua cidade<select id="cidade-inicio">${opcoesCidade()}</select></label><div class="acoes"><button class="forte" data-faz="novo">Registrar visita</button><button data-faz="importar">Trazer do Google Maps</button></div>` : ''}</div></div></div>`;
+      ${podeEditar ? `<label class="campo">Sua cidade<select id="cidade-inicio">${opcoesCidade()}</select></label>${NUVEM && !cidade ? '<button class="texto" style="justify-self:start" data-faz="achar-cidade">Usar minha localização</button>' : ''}<div class="acoes"><button class="forte" data-faz="novo">Registrar visita</button><button data-faz="importar">Trazer do Google Maps</button></div>` : ''}</div></div></div>`;
     return;
   }
   const u = vs.find(v => v.geral != null) || vs[0], lu = E.lugares.get(u.lugar); let mes = '';
   el.innerHTML = `<div class="toalha"><div class="posta"><button class="mesa" data-lugar="${h(lu.id)}" aria-label="Abrir ${h(lu.nome)}">${GARFO}${prato(lu.tipo, u.geral, u.fotos?.[0])}${FACA}</button>
-    <div class="comanda"><p class="mudo">Última garfada, ${h(dataLonga(u.data))}</p><h2>${h(lu.nome)}</h2><div class="linha-nota"><b class="nota">${fmt(u.geral)}</b><span class="mudo">nota geral</span></div>${barras(u.notas || {})}</div></div></div>
-    <div class="miolo">${vs.map(v => { const l = E.lugares.get(v.lugar), [a, m, d] = (v.data || '').split('-'), k = d ? `${MES[m - 1]} de ${a}` : 'Sem data'; let t = ''; if (k !== mes) { mes = k; t = `<h3 class="mes">${h(k[0].toUpperCase() + k.slice(1))}</h3>`; }
+    <div class="comanda"><p class="mudo">Última garfada, ${h(dataLonga(u.data))}</p><h2>${h(lu.nome)}</h2><div class="linha-nota"><b class="nota">${fmt(u.geral)}</b><span class="mudo">nota geral</span></div>${barras(u.notas || {})}<div class="acoes fina"><button data-lugar="${h(lu.id)}">Ver detalhes</button>${NUVEM ? `<button data-partilha="${h(u.id)}">Compartilhar</button>` : ''}</div></div></div></div>
+    <div class="miolo estreito">${vs.map(v => { const l = E.lugares.get(v.lugar), [a, m, d] = (v.data || '').split('-'), k = d ? `${MES[m - 1]} de ${a}` : 'Sem data'; let t = ''; if (k !== mes) { mes = k; t = `<h3 class="mes">${h(k[0].toUpperCase() + k.slice(1))}</h3>`; }
       return `${t}<button class="item" data-lugar="${h(l.id)}"><span class="dia"><b>${d ? +d : '–'}</b></span>${prato(l.tipo, v.geral, v.fotos?.[0])}<span><strong>${h(l.nome)}</strong><p>${h(v.prato || v.texto || TIPOS[l.tipo]?.[1] || '')}</p></span>${v.geral != null ? `<b class="nota">${fmt(v.geral)}</b>` : '<span class="falta">Dar nota</span>'}</button>`; }).join('')}</div>`;
 }
 function telaLugares() {
@@ -62,27 +62,30 @@ function telaLugares() {
   rs.sort((a, b) => o === 'nome' ? 0 : o === 'data' ? b.ultima.localeCompare(a.ultima) : (val(b) ?? -1) - (val(a) ?? -1)); if (o === 'nome' || lista === 'quero') rs.sort((a, b) => a.l.nome.localeCompare(b.l.nome, 'pt-BR'));
   $$('[data-lista]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lista === lista)); $('#ordem').disabled = lista === 'quero';
   const n = r => o === 'nome' || o === 'data' ? r.nota : val(r);
-  $('#grade').innerHTML = rs.map(r => `<button class="cel" data-lugar="${h(r.l.id)}">${prato(r.l.tipo, n(r), r.foto)}<strong>${h(r.l.nome)}</strong>${n(r) != null ? `<b class="nota">${fmt(n(r))}</b>` : ''}<small class="mudo">${r.vs.length > 1 ? r.vs.length + ' visitas' : h(TIPOS[r.l.tipo]?.[1] || '')}</small></button>`).join('')
+  const posto = lista === 'fui' && !q && o !== 'nome' && o !== 'data';
+  $('#grade').innerHTML = rs.map((r, i) => celula(r, `data-lugar="${h(r.l.id)}"`, r.vs.length > 1 ? r.vs.length + ' visitas' : h(TIPOS[r.l.tipo]?.[1] || ''), n(r), posto && n(r) != null ? i + 1 : '')).join('')
     || `<p class="vazio">${total ? 'Nada com essa busca.' : lista === 'quero' ? 'Nenhum lugar na lista. Toque num restaurante do mapa e escolha “Quero ir”.' : 'Os lugares que você avaliar aparecem aqui, do melhor para o pior.'}</p>`;
 }
 function telaVoce() {
   if (!E.ok.lugares || !E.ok.visitas) return;
-  const vs = [...E.visitas.values()], cats = {}, H = Array(10).fill(0), tipos = {}; for (const [k] of CATS) cats[k] = media(vs.map(v => v.notas?.[k]));
-  vs.forEach(v => { if (v.geral != null) H[Math.max(1, Math.min(10, Math.round(v.geral))) - 1]++; const t = E.lugares.get(v.lugar)?.tipo; if (t != null) tipos[t] = (tipos[t] || 0) + 1; });
-  const mx = Math.max(1, ...H), g = media(vs.map(v => v.valor)), tt = Object.entries(tipos).sort((a, b) => b[1] - a[1]).slice(0, 5), ano = hoje().slice(0, 4);
-  $('#v-voce').innerHTML = `<div class="miolo">${vs.length ? `<div class="numeros"><div><b>${vs.length}</b>${vs.length > 1 ? 'visitas' : 'visita'}</div><div><b>${new Set(vs.map(v => v.lugar)).size}</b>restaurantes</div><div><b>${vs.filter(v => v.data?.startsWith(ano)).length}</b>em ${ano}</div><div><b>${fmt(media(vs.map(v => v.geral)))}</b>nota média</div>${g != null ? `<div><b>${h(reais(Math.round(g)))}</b>por pessoa, em média</div>` : ''}</div>
-    <div class="duas"><div><h3>Como você distribui as notas</h3><div class="hist">${H.map((n, i) => `<div>${n || ''}<i class="${n ? '' : 'zero'}" style="height:${n / mx * 100}px"></i>${i + 1}</div>`).join('')}</div></div>
-    ${Object.values(cats).some(x => x != null) ? `<div><h3>Média por categoria</h3>${barras(cats)}</div>` : ''}<div><h3>O que você mais come</h3><dl class="barras">${tt.map(([t, n]) => `<div><dt>${h(TIPOS[t]?.[1])}</dt><dd class="trilho"><i style="width:${n / tt[0][1] * 100}%"></i></dd><dd>${n}</dd></div>`).join('')}</dl></div></div>` : ''}
+  const vs = [...E.visitas.values()], rs = [...E.lugares.values()].map(resumo).filter(r => r.vs.length), g = media(vs.map(v => v.valor)), ano = hoje().slice(0, 4), d = destaques(rs, r => r.l.fav);
+  $('#v-voce').innerHTML = `${cabeca(NUVEM ? Nuvem.eu : '', NUVEM ? Nuvem.perfil.nome : 'Seu perfil', NUVEM ? desdeQuando(Nuvem.perfil.criado) : '', vs.length ? [[vs.length, plural(vs.length, 'visita', 'visitas')], [rs.length, plural(rs.length, 'lugar', 'lugares')], [fmt(media(vs.map(v => v.geral))), 'nota média'], [vs.filter(v => v.data?.startsWith(ano)).length, `em ${ano}`], ...(g != null ? [[h(reais(Math.round(g))), 'por pessoa']] : [])] : null, NUVEM ? `${vs.length ? '<button class="forte" data-faz="partilhar-perfil">Compartilhar perfil</button>' : ''}<button data-faz="convidar">Convidar amigos</button>` : '')}
+    <div class="miolo">${quatro(d, r => `data-lugar="${h(r.l.id)}"`, d.titulo !== 'Favoritos' ? '<p class="mudo">Para escolher seus 4 favoritos, abra um lugar e toque em Favoritar.</p>' : '')}${vs.length ? estatisticas(vs, v => E.lugares.get(v.lugar)?.tipo) : ''}
     <div class="google"><h2>Google Maps</h2><p>Traga suas avaliações, listas salvas e a linha do tempo, que mostra os lugares onde você parou. Depois leve suas notas de volta como um mapa seu.</p>
     <div class="acoes">${podeEditar ? '<button class="forte" data-faz="importar">Trazer do Google Maps</button>' : ''}${baixa && vs.length ? '<button data-faz="exportar">Levar notas para o Google Maps</button>' : ''}</div>
     ${baixa && vs.length ? '<details><summary>Como abrir as notas no Google Maps</summary><ol><li>Baixe o arquivo no botão acima.</li><li>No computador, abra <a href="https://www.google.com/mymaps" target="_blank" rel="noopener">google.com/mymaps</a>, crie um mapa e toque em Importar.</li><li>Escolha Latitude e Longitude como posição e Nome como título.</li><li>O mapa fica na sua conta e abre também no app do Google Maps, entre os seus mapas.</li></ol></details>' : ''}</div>
     ${podeEditar ? `<label class="campo" style="max-width:320px">Sua cidade<select id="cidade-voce">${opcoesCidade()}</select></label>` : ''}${NUVEM ? telaConta() : ''}</div>`;
 }
-const opcoesCidade = () => `<option value="">Escolha</option>` + CIDADES.map(([id, n]) => `<option value="${id}"${id === cidade ? ' selected' : ''}>${n}</option>`).join('');
+const opcoesCidade = () => { const op = l => `<option value="${l[0]}"${l[0] === cidade ? ' selected' : ''}>${l[1]}</option>`, sub = (r, n) => `<optgroup label="${n}">${LOCAIS.filter(l => l[2] === r).map(op).join('')}</optgroup>`;
+  return `<option value="">Escolha</option>${sub('porto-alegre', 'Grande Porto Alegre')}${sub('serra-gaucha', 'Serra Gaúcha')}<optgroup label="Outras capitais">${LOCAIS.filter(l => l[0] === l[2] && !/^(porto-alegre|serra-gaucha)$/.test(l[0])).map(op).join('')}</optgroup>`; };
+// onde a pessoa está, só enquanto a página está aberta
+let aqui = null;
+const origem = () => aqui && cidadeDe(aqui.lat, aqui.lng) === regiao(cidade) ? [aqui.lat, aqui.lng] : local(cidade)?.[3];
+const distancia = l => aqui && l.lat != null ? (m => m < 1000 ? Math.round(m / 10) * 10 + ' m' : m < 1e5 ? (m / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' km' : '')(metros(aqui.lat, aqui.lng, l.lat, l.lng)) : '';
 async function trocarCidade(id, guardar) {
   if (guardar && podeEditar && db && id && id !== E.cfg.cidade) gravar(() => db.doc('config/app').set({ ...E.cfg, cidade: id })).catch(e => recado(motivo(e)));
   cidade = id; ['cidade-mapa', 'cidade-voce', 'cidade-inicio'].forEach(k => { const s = document.getElementById(k); if (s) s.value = id; });
-  if (mapa) { mapa.setView(CIDADES.find(c => c[0] === id)?.[3] || [-15, -52], id ? 14 : 11); ligarMapa(); }
+  if (mapa) { mapa.setView(local(id)?.[3] || [-15, -52], id ? 14 : 11); ligarMapa(); }
 }
 
 /* ---------- mapa ---------- */
@@ -90,30 +93,33 @@ const mb = n => (n / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1
 async function ligarMapa() {
   const av = $('#aviso-mapa'), id = cidade; if (!id) { av.textContent = 'Escolha a cidade para ver as ruas.'; return mapa.cidade(''); }
   av.textContent = 'Carregando o mapa…';
-  try { await mapa.cidade(id, n => { if (id === cidade) av.textContent = `Carregando o mapa: ${mb(n)} MB`; }); if (id === cidade) dicaMapa(); }
+  try { await mapa.cidade(regiao(id), n => { if (id === cidade) av.textContent = `Carregando o mapa: ${mb(n)} MB`; }); if (id === cidade) dicaMapa(); }
   catch { if (id === cidade) { av.innerHTML = 'O mapa não carregou. <button class="texto" data-faz="religar">Tentar de novo</button>'; } }
 }
-const dicaMapa = () => { $('#aviso-mapa').textContent = LUG[cidade] && mapa.getZoom() < 16 ? 'Aproxime para ver os restaurantes.' : ''; };
+const dicaMapa = () => { $('#aviso-mapa').textContent = LUG[regiao(cidade)] && mapa.getZoom() < 16 ? 'Aproxime para ver os restaurantes.' : ''; };
 function telaMapa() {
   if (!mapa) {
     $('#cidade-mapa').innerHTML = opcoesCidade();
-    mapa = novoMapa($('#mapa'), cidade, CIDADES.find(c => c[0] === cidade)?.[3] || [-15, -52], cidade ? 14 : 11); mapa.pinos = L.layerGroup().addTo(mapa);
+    mapa = novoMapa($('#mapa'), regiao(cidade), local(cidade)?.[3] || [-15, -52], cidade ? 14 : 11); mapa.pinos = L.layerGroup().addTo(mapa);
     mapa.on('zoomend', dicaMapa); mapa.on('click', e => {
       const p = mapa.latLngToContainerPoint(e.latlng); let b, bd = 18;
-      if (mapa.getZoom() >= 16) for (const l of LUG[cidade] || []) { if (Math.abs(l.lat - e.latlng.lat) > .002) continue; const d = mapa.latLngToContainerPoint([l.lat, l.lng]).distanceTo(p); if (d < bd) { bd = d; b = l; } }
-      cartao(b ? lugarIgual(b) || b : null);
+      if (mapa.getZoom() >= 16) for (const l of LUG[regiao(cidade)] || []) { if (Math.abs(l.lat - e.latlng.lat) > .002) continue; const d = mapa.latLngToContainerPoint([l.lat, l.lng]).distanceTo(p); if (d < bd) { bd = d; b = l; } }
+      const { lat, lng } = e.latlng, id = cidadeDe(lat, lng);
+      cartao(b ? lugarIgual(b) || b : podeEditar && $('#cartao').hidden && mapa.getZoom() >= 16 ? { novo: true, nome: '', tipo: PF, maps: '', lat: +lat.toFixed(6), lng: +lng.toFixed(6), end: ruaEm(id, lat, lng) } : null);
     });
     ligarMapa();
   }
-  mapa.invalidateSize(); mapa.pinos.clearLayers();
+  mapa.invalidateSize(); mapa.pinos.clearLayers(); if (NUVEM && mapa.verAmigos) pinosAmigos();
   for (const r of [...E.lugares.values()].map(resumo)) {
     if (r.l.lat == null || (!r.vs.length && !r.l.quero)) continue; const t = r.vs.length ? 36 : 28;
     L.marker([r.l.lat, r.l.lng], { title: r.l.nome, alt: r.l.nome, riseOnHover: true, zIndexOffset: Math.round((r.nota || 0) * 100), icon: L.divIcon({ className: 'pino' + (r.vs.length ? '' : ' quero'), html: `<span>${r.nota != null ? fmt(r.nota) : ''}</span>`, iconSize: [t, t], iconAnchor: [t / 2, t * 1.2] }) }).on('click', () => cartao(r.l)).addTo(mapa.pinos);
   }
 }
 function cartao(l) {
-  const c = $('#cartao'); sel = l; c.hidden = !l; if (!l) return; const r = l.id ? resumo(l) : null;
-  c.innerHTML = `${prato(l.tipo, r?.nota, r?.foto)}<div><h3>${h(l.nome)}</h3><small class="mudo">${h(l.end || TIPOS[l.tipo]?.[1])}</small></div><button class="fechar" data-faz="fecha-cartao" aria-label="Fechar">×</button><div class="acoes">
+  const c = $('#cartao'); sel = l; c.hidden = !l; mapa?.marca?.remove(); if (!l) return; const r = l.id ? resumo(l) : null;
+  if (l.novo) { mapa.marca = L.circleMarker([l.lat, l.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#2b1113', fillOpacity: 1, interactive: false }).addTo(mapa);
+    return c.innerHTML = `${prato(PF)}<div><h3>Falta um lugar aqui?</h3><small class="mudo">${h(l.end || 'Ponto marcado no mapa')}</small></div><button class="fechar" data-faz="fecha-cartao" aria-label="Fechar">×</button><div class="acoes"><button class="forte" data-faz="novo-aqui">Adicionar lugar neste ponto</button></div>`; }
+  c.innerHTML = `${prato(l.tipo, r?.nota, r?.foto)}<div><h3>${h(l.nome)}</h3><small class="mudo">${h(l.end || TIPOS[l.tipo]?.[1])}</small>${l.dito ? `<small><strong>${h(l.dito)}</strong></small>` : ''}</div><button class="fechar" data-faz="fecha-cartao" aria-label="Fechar">×</button><div class="acoes">
     ${podeEditar ? '<button class="forte" data-faz="visita-sel">Registrar visita</button>' : ''}${r ? `<button data-lugar="${h(l.id)}">Abrir</button>` : podeEditar ? '<button data-faz="quero-sel">Quero ir</button>' : ''}<a class="botao" target="_blank" rel="noopener" href="${h(linkMaps(l))}">Google Maps</a></div>`;
 }
 
@@ -133,11 +139,26 @@ function tentarFechar() {
 $('#folha').addEventListener('cancel', e => { e.preventDefault(); tentarFechar(); });
 
 function folhaBusca(q = '') {
-  abrirFolha('busca', 'Onde você comeu?', `<input id="busca" type="search" autocomplete="off" placeholder="Nome, rua ou link do Google Maps" aria-label="Nome, rua ou link do Google Maps" value="${h(q)}"><label class="campo">Cidade<select id="cidade-busca">${opcoesCidade()}</select></label>${NUVEM ? '<button data-faz="perto">Restaurantes perto de mim</button>' : ''}<div class="achados" id="achados"></div>`);
-  $('#busca').focus(); buscar();
+  abrirFolha('busca', 'Onde você comeu?', `<input id="busca" type="search" autocomplete="off" placeholder="Nome, rua ou link do Google Maps" aria-label="Nome, rua ou link do Google Maps" value="${h(q)}"><div class="onde"><select id="cidade-busca" aria-label="Cidade">${opcoesCidade()}</select>${NUVEM ? '<button data-faz="perto">Perto de mim</button>' : ''}</div><div class="achados" id="achados"></div>`);
+  $('#busca').focus(); buscar(); if (NUVEM && !q) pertoSozinho();
 }
 let achados = [];
 const linhaAchado = (l, i, dir = '') => `<button data-achado="${i}">${prato(l.tipo ?? PF)}<span><strong>${h(l.nome)}</strong><small>${h(l.end || '')}</small></span><span class="mudo">${dir}</span></button>`;
+// 0,8 nome igual, 1 começa com, 2 contém, 3 endereço ou tipo, 4 parecido (um erro de digitação por palavra)
+function achar(base, q, ts) {
+  const r = base.filter(l => ts.every(t => l.t.includes(' ' + t))).map(l => [l.n === q ? .8 : l.n.startsWith(q) ? 1 : ts.every(t => (' ' + l.n).includes(' ' + t)) ? 2 : 3, l]);
+  return r.length || q.length < 4 ? r : base.filter(l => { const ps = l.t.split(' '); return ts.every(t => ps.some(p => p.startsWith(t) || t.length > 3 && quase(t, p))); }).map(l => [4, l]);
+}
+function quase(a, b) { // no máximo uma letra trocada, a mais, a menos ou invertida
+  if (Math.abs(a.length - b.length) > 1) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  const x = a.slice(i), y = b.slice(i); return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+}
+// lista por distância, quando a pessoa já deixou o navegador dizer onde está
+function cruPerto() {
+  const ls = aqui && LUG[cidadeDe(aqui.lat, aqui.lng)]; if (!ls || cidadeDe(aqui.lat, aqui.lng) !== regiao(cidade)) return false;
+  const p = ls.map(l => [metros(aqui.lat, aqui.lng, l.lat, l.lng), l]).filter(a => a[0] < 1500).sort((a, b) => a[0] - b[0]).slice(0, 30); if (!p.length) return false;
+  achados = p.map(a => lugarIgual(a[1]) || a[1]); $('#achados').innerHTML = `<h3 class="mes">Perto de você</h3>` + achados.map((l, i) => linhaAchado(l, i, distancia(p[i][1]))).join(''); return true;
+}
 async function buscar() {
   const cru = $('#busca').value.trim(), el = $('#achados'), link = lerLink(cru); achados = [];
   if (link) {
@@ -148,10 +169,12 @@ async function buscar() {
     return;
   }
   const q = norm(cru), ts = q.split(' ').filter(Boolean), meus = [...E.lugares.values()].filter(l => ts.every(t => norm(l.nome + ' ' + l.end).includes(t))).slice(0, q ? 6 : 8);
-  if (cidade && !LUG[cidade]) { el.innerHTML = '<p class="mudo">Carregando os restaurantes da cidade…</p>'; const c = cidade; try { await carregarLugares(c); } catch { recado('A lista da cidade não carregou.'); } if ($('#busca')?.value.trim() !== cru || c !== cidade) return; }
-  const base = q ? (LUG[cidade] || []).filter(l => ts.every(t => l.t.includes(' ' + t))).map(l => [(l.n === q ? 0 : l.n.startsWith(q) ? 1 : l.n.includes(q) ? 2 : 3) + l.n.length / 1000, l]).sort((a, b) => a[0] - b[0]).slice(0, 30).map(a => a[1]).filter(l => !meus.some(m => norm(m.nome) === l.n && m.lat != null && metros(m.lat, m.lng, l.lat, l.lng) < 200)) : [];
+  const rg = regiao(cidade); if (rg && !LUG[rg]) { el.innerHTML = '<p class="mudo">Carregando os restaurantes da cidade…</p>'; const c = cidade; try { await carregarLugares(rg); } catch { recado('A lista da cidade não carregou.'); } if ($('#busca')?.value.trim() !== cru || c !== cidade) return; }
+  if (!q && cruPerto()) return;
+  const o = origem(), nota = (l, c) => c + Math.min(l.lat == null || !o ? 1 : metros(...o, l.lat, l.lng) / 20000, 1) * .9 + l.i / 1e7;
+  const base = (q ? achar(LUG[rg] || [], q, ts) : []).map(([c, l]) => [nota(l, c), l]).sort((a, b) => a[0] - b[0]).slice(0, 30).map(a => a[1]).filter(l => !meus.some(m => norm(m.nome) === l.n && m.lat != null && metros(m.lat, m.lng, l.lat, l.lng) < 200));
   achados = [...meus, ...base];
-  el.innerHTML = achados.map((l, i) => linhaAchado(l, i, l.id ? (l.quero && !visitasDe(l.id).length ? 'Quero ir' : fmt(resumo(l).nota)) : '')).join('') + (q ? `<button data-faz="criar">${prato(PF)}<span><strong>Adicionar “${h(cru)}”</strong><small>Não está na lista? Marque você no mapa.</small></span></button>` : meus.length ? '' : `<p class="mudo">${cidade ? 'Digite o nome do restaurante, ou cole o link que o Google Maps dá em Compartilhar.' : 'Escolha a cidade para buscar entre os restaurantes dela.'}</p>`);
+  el.innerHTML = achados.map((l, i) => linhaAchado(l, i, l.id ? (l.quero && !visitasDe(l.id).length ? 'Quero ir' : fmt(resumo(l).nota)) : distancia(l))).join('') + (q ? `<button data-faz="criar">${prato(PF)}<span><strong>Adicionar “${h(cru)}”</strong><small>Não está na lista? Marque a rua no mapa.</small></span></button>` : meus.length ? '' : `<p class="mudo">${cidade ? 'Digite o nome, a rua ou o tipo de comida. Também dá para colar o link que o Google Maps dá em Compartilhar.' : 'Escolha a cidade para buscar entre os restaurantes dela.'}</p>`);
 }
 
 const visitaNova = l => ({ lugar: l.id || '', data: hoje(), notas: {}, geral: null, manual: false, prato: '', texto: '', valor: null, com: '', fotos: [] });
@@ -201,29 +224,31 @@ async function salvarVisita() {
     const id = v.id || novoId(); if (!v.id && !f.dataMexida) v.data = hoje();
     await salvar('visitas', id, { ...v, geral, criado: v.criado || Date.now() });
     f.tiradas.forEach(x => assets.delete(x).catch(() => {}));
-    if (form === f) fecharFolha(); recado('Visita salva.');
+    if (form === f) fecharFolha(); if (NUVEM) recado('Visita salva.', 'Compartilhar', () => folhaPartilha(id)); else recado('Visita salva.');
   } catch (e) { b.disabled = false; b.textContent = 'Salvar visita'; if (form === f) pintarFotos(); recado(e?.code ? motivo(e) : 'Não deu para salvar. Tente de novo.'); }
 }
 function folhaLugar(id) {
   const l = E.lugares.get(id); if (!l) return fecharFolha(); const r = resumo(l), fotos = r.vs.flatMap(v => v.fotos || []);
   abrirFolha('lugar', l.nome, `<div class="ficha">${prato(l.tipo, r.nota, r.foto)}<div><div class="linha-nota"><b class="nota">${fmt(r.nota)}</b><span class="mudo">${r.vs.length ? (r.vs.length > 1 ? `média de ${r.vs.length} visitas` : 'nota geral') : 'ainda não visitado'}</span></div><p class="mudo">${h([TIPOS[l.tipo]?.[1], l.end].filter(Boolean).join(', '))}</p></div></div>
     ${Object.values(r.cats).some(x => x != null) ? barras(r.cats) : ''}
-    <div class="acoes"><a class="botao" target="_blank" rel="noopener" href="${h(linkMaps(l))}">Abrir no Google Maps</a>${l.lat != null ? '<button data-faz="ver-mapa">Ver no mapa</button>' : ''}${podeEditar ? `<button data-faz="quero-lugar">${l.quero ? 'Tirar de quero ir' : 'Quero ir'}</button><button data-faz="editar-lugar">Editar lugar</button>` : ''}</div>
+    <div class="acoes"><a class="botao" target="_blank" rel="noopener" href="${h(linkMaps(l))}">Abrir no Google Maps</a>${l.lat != null ? '<button data-faz="ver-mapa">Ver no mapa</button>' : ''}${podeEditar ? `<button data-faz="quero-lugar">${l.quero ? 'Tirar de quero ir' : 'Quero ir'}</button>${r.vs.length ? `<button data-faz="fav-lugar" aria-pressed="${!!l.fav}">${l.fav ? '★ Favorito' : '☆ Favoritar'}</button>` : ''}<button data-faz="editar-lugar">Editar lugar</button>` : ''}</div>
     <div id="amigos-aqui"></div>
     ${fotos.length ? `<div class="album">${fotos.map(f => `${imgFoto(f, `alt="Foto em ${h(l.nome)}"`)}`).join('')}</div>` : ''}
-    ${r.vs.map(v => `<div class="visita"><div class="linha-nota"><b class="nota" style="font-size:30px">${fmt(v.geral)}</b><strong>${h(dataLonga(v.data))}</strong></div>${v.prato ? `<p><strong>Pediu:</strong> ${h(v.prato)}</p>` : ''}${v.texto ? `<p class="texto-livre">${h(v.texto)}</p>` : ''}${r.vs.length > 1 ? barras(v.notas || {}) : ''}<p class="mudo">${h([v.valor != null && reais(v.valor) + ' por pessoa', v.com && 'com ' + v.com].filter(Boolean).join(', '))}</p>${podeEditar ? `<div class="acoes"><button data-edita="${h(v.id)}">${v.geral == null ? 'Dar nota' : 'Editar visita'}</button></div>` : ''}</div>`).join('')}`,
+    ${r.vs.map(v => `<div class="visita"><div class="linha-nota"><b class="nota" style="font-size:30px">${fmt(v.geral)}</b><strong>${h(dataLonga(v.data))}</strong></div>${v.prato ? `<p><strong>Pediu:</strong> ${h(v.prato)}</p>` : ''}${v.texto ? `<p class="texto-livre">${h(v.texto)}</p>` : ''}${r.vs.length > 1 ? barras(v.notas || {}) : ''}<p class="mudo">${h([v.valor != null && reais(v.valor) + ' por pessoa', v.com && 'com ' + v.com].filter(Boolean).join(', '))}</p>${podeEditar ? `<div class="acoes"><button data-edita="${h(v.id)}">${v.geral == null ? 'Dar nota' : 'Editar visita'}</button>${NUVEM ? `<button data-partilha="${h(v.id)}">Compartilhar</button>` : ''}</div>` : ''}</div>`).join('')}`,
     podeEditar ? '<button class="forte" data-faz="visita-lugar">Registrar visita</button>' : ''); form = { lugar: id }; if (NUVEM) amigosAqui(l);
 }
 function folhaEditar(l, depois) {
-  mini?.remove(); mini = null; const c = (l.lat != null && cidadeDe(l.lat, l.lng)) || cidade, tem = l.lat != null;
+  mini?.remove(); mini = null; const c = (l.lat != null && cidadeDe(l.lat, l.lng)) || regiao(cidade), tem = l.lat != null, ini = tem ? [l.lat, l.lng] : origem() || local(c)?.[3];
   abrirFolha('editar', l.id ? 'Editar lugar' : 'Novo lugar', `<label class="campo">Nome<input id="e-nome" maxlength="80" value="${h(l.nome)}"></label><label class="campo">Tipo<select id="e-tipo">${TIPOS.map(([, n], i) => `<option value="${i}"${i === (l.tipo ?? PF) ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
-    <label class="campo">Endereço<input id="e-end" maxlength="140" value="${h(l.end)}"></label><label class="campo">Link do Google Maps<input id="e-maps" value="${h(l.maps)}" placeholder="Cole o link de Compartilhar"></label>
-    <div class="campo">Posição<small class="mudo">Arraste o mapa até o pino ficar na porta do lugar.</small><div class="alvo"><div id="mini"></div></div></div>`,
+    <label class="campo">Endereço<input id="e-end" maxlength="140" value="${h(l.end)}" placeholder="Rua e número"></label><label class="campo">Link do Google Maps<input id="e-maps" value="${h(l.maps)}" placeholder="Cole o link de Compartilhar"></label>
+    <div class="campo">Posição<div class="acoes"><button type="button" data-faz="achar-rua">Achar a rua</button>${NUVEM ? '<button type="button" data-faz="estou-aqui">Estou no lugar</button>' : ''}</div><small class="mudo">Depois arraste o mapa até o pino ficar na porta.</small><div class="alvo"><div id="mini"></div></div></div>`,
     `${l.id ? '<button class="texto" data-faz="apagar-lugar">Apagar lugar</button><span class="mudo"></span>' : ''}<button class="forte" data-faz="salvar-lugar">${depois ? 'Continuar' : 'Salvar lugar'}</button>`);
   form = { e: l, depois, pos: tem ? [l.lat, l.lng] : null };
-  mini = novoMapa($('#mini'), c, tem ? [l.lat, l.lng] : CIDADES.find(x => x[0] === c)?.[3] || [-15, -52], tem ? 17 : 14); const f = form;
-  mini.on('dragend zoomend', () => { const p = mini.getCenter(); f.pos = [p.lat, p.lng]; }); mini.cidade(c).catch(() => recado('O mapa não carregou.'));
+  mini = novoMapa($('#mini'), c, ini || [-15, -52], tem || (aqui && ini) ? 17 : 14); const f = form; f.rg = c; f.ruaMinha = !l.end;
+  mini.on('dragend zoomend', () => fixar(f)); mini.cidade(c).catch(() => recado('O mapa não carregou.'));
 }
+// o pino manda: enquanto a pessoa não escreve o endereço, ele acompanha a rua
+function fixar(f) { const p = mini.getCenter(); f.pos = [p.lat, p.lng]; const e = $('#e-end'); if (e && f.ruaMinha && mini.getZoom() > 15) e.value = ruaEm(f.rg, p.lat, p.lng); }
 async function salvarLugar() {
   const f = form, nome = $('#e-nome').value.trim(), m = $('#e-maps').value.trim(), g = lerLink(m); if (!nome) return recado('Falta o nome do lugar.');
   if (m && !g?.maps) return recado('Esse link não parece ser do Google Maps.');
@@ -248,7 +273,7 @@ function folhaImportar() {
 }
 async function receber(files) {
   if (!files.length) return; const c = $('#folha .corpo'); c.innerHTML = '<p class="vazio">Lendo o arquivo…</p>'; await espera(30);
-  const { itens, ruins } = await lerArquivos(files); await cruzar(itens, cidade); if (folha !== 'importar') return;
+  const { itens, ruins } = await lerArquivos(files); await cruzar(itens, regiao(cidade)); if (folha !== 'importar') return;
   const viu = new Set(); trazidos = itens.filter(i => {
     if (i.k === 'parada' && !i.perto.length) return false;
     const k = [i.k, i.maps || norm(i.nome), i.lat?.toFixed(4), i.data].join(); if (viu.has(k)) return false; viu.add(k);
@@ -293,8 +318,11 @@ const FAZ = {
   'quero-sel': async () => { try { const id = await garantirLugar(sel, { quero: true }); cartao(E.lugares.get(id) || null); recado('Entrou na lista “Quero ir”.'); } catch (e) { recado(motivo(e)); } },
   'visita-lugar': () => folhaVisita(lugarSel()), 'editar-lugar': () => folhaEditar(lugarSel()),
   'quero-lugar': async () => { const l = lugarSel(); try { const n = { ...l, quero: !l.quero }; await salvar('lugares', l.id, n); E.lugares.set(l.id, n); if (folha === 'lugar') folhaLugar(l.id); } catch (e) { recado(motivo(e)); } },
-  'ver-mapa': () => { const l = lugarSel(), c = cidadeDe(l.lat, l.lng); fecharFolha(); location.hash = '#mapa'; ir('mapa'); if (c && c !== cidade) { trocarCidade(c); } mapa.setView([l.lat, l.lng], 17); cartao(l); },
+  'fav-lugar': async () => { const l = lugarSel(); if (!l.fav && [...E.lugares.values()].filter(x => x.fav).length >= 4) return recado('Você já tem 4 favoritos. Tire um deles primeiro.'); try { await salvar('lugares', l.id, { ...l, fav: !l.fav }); if (folha === 'lugar') folhaLugar(l.id); recado(l.fav ? 'Saiu dos favoritos.' : 'Agora aparece no topo do seu perfil.'); } catch (e) { recado(motivo(e)); } },
+  'ver-mapa': () => { const l = lugarSel(), c = cidadeDe(l.lat, l.lng); fecharFolha(); location.hash = '#mapa'; ir('mapa'); if (c && c !== regiao(cidade)) { trocarCidade(localDe(l.lat, l.lng)); } mapa.setView([l.lat, l.lng], 17); cartao(l); },
   'apagar-visita': () => apagarComVolta([], [E.visitas.get(form.v.id)], 'Visita apagada.'), 'apagar-lugar': () => { const l = form.e; apagarComVolta([E.lugares.get(l.id)], visitasDe(l.id), 'Lugar apagado.'); },
+  'novo-aqui': () => { const { novo, ...l } = sel; cartao(null); folhaEditar(l, x => folhaVisita(x)); },
+  'achar-rua': async () => { const t = $('#e-end').value.trim(), f = form; if (!t) return recado('Escreva a rua no endereço primeiro.'); await carregarRuas(f.rg).catch(() => {}); if (form !== f || !mini) return; const c = mini.getCenter(), r = acharRua(f.rg, t, origem() || [c.lat, c.lng]); if (!r) return recado('Não achei essa rua. Arraste o mapa até o lugar.'); f.ruaMinha = false; mini.setView([r.lat, r.lng], 17); fixar(f); recado(`Achei: ${r.nome}. Ajuste o pino.`); },
   criar: () => folhaEditar({ nome: $('#busca').value.trim(), tipo: PF, end: '', maps: '' }, l => folhaVisita(l)),
   'marca-todos': () => { trazidos.forEach(i => i.on = true); pintarTrazidos(); }, 'marca-nenhum': () => { trazidos.forEach(i => i.on = false); pintarTrazidos(); }, 'mais-trazidos': () => { trazidos.vis += 80; pintarTrazidos(); }
 };
@@ -318,7 +346,7 @@ document.addEventListener('keydown', e => { const r = e.target.closest?.('.dez')
 let adia;
 document.addEventListener('input', e => {
   const i = e.target.id;
-  if (i === 'busca') { clearTimeout(adia); adia = setTimeout(() => $('#busca') && buscar(), 130); } else if (i === 'busca-lugares') telaLugares();
+  if (i === 'e-end' && form) form.ruaMinha = !e.target.value.trim(); else if (i === 'busca') { clearTimeout(adia); adia = setTimeout(() => $('#busca') && buscar(), 130); } else if (i === 'busca-lugares') telaLugares();
   else if (folha === 'visita' && form) { const v = form.v, x = e.target.value; if (i === 'f-data') { v.data = x; form.dataMexida = true; } if (i === 'f-prato') v.prato = x; if (i === 'f-texto') v.texto = x; if (i === 'f-com') v.com = x; if (i === 'f-valor') { const n = parseFloat(x.replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')); v.valor = isFinite(n) ? n : null; } }
 });
 document.addEventListener('change', async e => {
@@ -330,10 +358,10 @@ document.addEventListener('change', async e => {
 });
 
 /* ---------- início ---------- */
-const TELAS = { diario: telaDiario, lugares: telaLugares, mapa: telaMapa, voce: telaVoce, ...(NUVEM && { amigos: () => telaAmigos() }) };
-function ir(a) { aba = TELAS[a] && !document.body.classList.contains('fora') ? a : 'diario'; for (const k in TELAS) $('#v-' + k).hidden = k !== aba; $$('nav a, #eu').forEach(x => x.hash === '#' + aba ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')); TELAS[aba](); }
+const TELAS = { diario: telaDiario, lugares: telaLugares, mapa: telaMapa, voce: telaVoce, ...(NUVEM && { amigos: () => telaAmigos(), perfil: () => telaPerfil() }) };
+function ir(a) { const u = NUVEM && /^u\/(\w{6,128})$/.exec(a)?.[1]; if (u) { Nuvem.vendo = u; a = u === Nuvem.eu ? 'voce' : 'perfil'; } else if (a === 'perfil') a = 'amigos'; aba = TELAS[a] && !document.body.classList.contains('fora') ? a : 'diario'; for (const k in TELAS) $('#v-' + k).hidden = k !== aba; $$('nav a, #eu').forEach(x => x.hash === '#' + (aba === 'perfil' ? 'amigos' : aba) ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')); TELAS[aba](); }
 addEventListener('hashchange', () => { ir(location.hash.slice(1)); $('main').scrollTop = 0; });
-let pede; const redesenha = () => { cancelAnimationFrame(pede); pede = requestAnimationFrame(() => { if (aba !== 'amigos') TELAS[aba](); if (sel?.id && !$('#cartao').hidden) cartao(E.lugares.get(sel.id)); }); };
+let pede; const redesenha = () => { cancelAnimationFrame(pede); pede = requestAnimationFrame(() => { if (aba === 'perfil') desenhaPerfil(); else if (aba !== 'amigos') TELAS[aba](); if (sel?.id && !$('#cartao').hidden) cartao(E.lugares.get(sel.id)); }); };
 const semDados = t => { if (!E.ok.lugares || !E.ok.visitas) $('#v-diario').innerHTML = `<p class="vazio">${t}</p>`; };
 async function abrir(volta) {
   if (NUVEM && !await portaria()) return;
